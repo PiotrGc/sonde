@@ -1,0 +1,8 @@
+# Le binaire construit par « go build -o sonde . »
+/sonde
+# Aucun vrai journal ni secret dans le dépôt : seulement des exemples anonymisés. Garde-fou au cas où.
+*.log
+!exemples/*.log
+!regles/tests/**/*.log
+.env
+*.jeton
