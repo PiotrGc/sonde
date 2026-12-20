@@ -27,7 +27,7 @@ flowchart LR
 
 ## État
 - [x] **V0.0** : le dépôt, `sonde -version`, le format commun des événements et ses tests.
-- [ ] V0.1 : lire le journal de Caddy
+- [x] **V0.1** : lire le journal d'accès de Caddy, d'un coup ou en le suivant comme `tail -F` (rotation comprise) ; lignes géantes jetées, en-têtes secrets retirés, texte échappé avant affichage.
 - [ ] V0.2 : les règles Sigma
 - [ ] V0.3 : la corrélation (rafales)
 - [ ] V0.4 : lire journald
@@ -41,6 +41,14 @@ flowchart LR
 - Les journaux sont traités comme **hostiles** : taille de ligne limitée, JSON validé, regex RE2 (temps linéaire, pas de ReDoS), texte nettoyé avant d'aller dans une alerte.
 - Journaux montés en lecture seule, jamais de socket Docker ni de conteneur privilégié, aucun port hors de `127.0.0.1` ou du réseau interne.
 - Le dépôt ne contient **aucun vrai journal** : les exemples utilisent les IP réservées à la documentation (RFC 5737) et des noms inventés.
+
+## Essayer
+`exemples/caddy.log` est un journal **fictif** (IP de documentation, hôte `homelab.example`) qui contient un scan de `/.env`, sqlmap, une traversée de chemin, deux 401, une URI piégée avec une séquence d'échappement du terminal et une ligne cassée :
+```sh
+./sonde -caddy exemples/caddy.log            # lit le fichier d'un coup
+./sonde -caddy /chemin/acces.log -suivre     # le suit comme « tail -F », Ctrl+C pour arrêter
+```
+Chaque accès sort sur une ligne (heure, IP, méthode, URI, statut, user-agent), textes entre guillemets et échappés : `"/\x1b[31mrouge"` au lieu d'un terminal qui passe au rouge. Le bilan (lus, invalides, trop longs, ignorés) sort sur la sortie d'erreur.
 
 ## Développer
 Go n'est pas installé sur l'hôte : tout passe par l'image officielle, épinglée par digest (`scripts/go.sh`).

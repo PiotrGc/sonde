@@ -34,5 +34,26 @@ F=internal/evenement/evenement.go
 muter "nom de champ inconnu accepté" $F 'if courant, ok = objet[nom]; !ok {' 'if courant, ok = objet[nom]; false {' $M
 muter "chemin découpé sur / au lieu du point" $F 'strings.Split(chemin, ".")' 'strings.Split(chemin, "/")' $M
 
+# ---------- V0.1 : découpage des lignes, suivi du fichier, décodage de Caddy ----------
+M=./internal/lecture/
+F=internal/lecture/decoupeur.go
+muter "ligne de Max octets jetée" $F 'if len(d.reste)+len(b) > d.Max {' 'if len(d.reste)+len(b) >= d.Max {' $M
+muter "ligne vide rendue" $F '} else if len(d.reste) > 0 {' '} else if true {' $M
+muter "ligne trop longue pas comptée" $F 'd.Jetees++' 'd.Jetees += 0' $M
+F=internal/lecture/suivre.go
+muter "rotation ignorée" $F 'if !os.SameFile(ouvert, actuel) {' 'if !os.SameFile(ouvert, ouvert) {' $M
+muter "ancien fichier pas fini à la rotation" $F 'if err := Lire(f, d, rendre); err != nil {' 'if err := error(nil); err != nil {' $M
+muter "troncature ignorée" $F 'if actuel.Size() < position {' 'if position < 0 {' $M
+muter "ancien contenu relu au départ" $F 'if !depuisDebut {' 'if false {' $M
+
+M=./internal/caddy/
+F=internal/caddy/caddy.go
+muter "journal d'erreurs pris pour un accès" $F 'strings.HasPrefix(logger, "http.log.access")' 'strings.HasPrefix(logger, "http.log")' $M
+muter "en-têtes secrets gardés" $F 'delete(entetes, nom)' '_, _ = entetes, nom' $M
+muter "heure absurde acceptée" $F 'ts <= 0 || ts > tsMax' 'ts <= 0' $M
+muter "bruit du flottant affiché" $F '.Round(time.Microsecond)' '' $M
+muter "URI affichée sans échappement" $F '"%s %q %q %q %d %q"' '"%s %q %q %s %d %q"' $M
+muter "user-agent en liste ignoré" $F 'v = liste[0]' '_ = liste' $M
+
 echo "Mutations à revoir : $problemes"
 exit $problemes
