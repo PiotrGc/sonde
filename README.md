@@ -1,6 +1,6 @@
 # sonde
 
-Un mini-SIEM pour mon [homelab](https://github.com/PiotrGc/homelab). Il lit les journaux d'accès de Caddy et le journal système (journald), repère les comportements suspects avec des règles au format [Sigma](https://github.com/SigmaHQ/sigma-specification) taguées [MITRE ATT&CK](https://attack.mitre.org/), et m'alerte sur mon téléphone par l'Alertmanager et le ntfy du homelab. Écrit en Go, sans dépendance hors de la bibliothèque standard pour l'instant.
+Un mini-SIEM pour mon [homelab](https://github.com/PiotrGc/homelab). Il lit les journaux d'accès de Caddy et le journal système (journald), repère les comportements suspects avec des règles au format [Sigma](https://github.com/SigmaHQ/sigma-specification) taguées [MITRE ATT&CK](https://attack.mitre.org/), et m'alerte sur mon téléphone par l'Alertmanager et le ntfy du homelab. Écrit en Go, avec une seule dépendance hors de la bibliothèque standard : [go.yaml.in/yaml/v3](https://github.com/yaml/go-yaml), pour lire les règles.
 
 sonde est **en lecture seule** : il lit des journaux, il n'agit jamais (pas de bannissement d'IP). Un outil qui avale des données écrites par n'importe qui sur Internet ne doit pas avoir le pouvoir de toucher au système.
 
@@ -28,7 +28,7 @@ flowchart LR
 ## État
 - [x] **V0.0** : le dépôt, `sonde -version`, le format commun des événements et ses tests.
 - [x] **V0.1** : lire le journal d'accès de Caddy, d'un coup ou en le suivant comme `tail -F` (rotation comprise) ; lignes géantes jetées, en-têtes secrets retirés, texte échappé avant affichage.
-- [ ] V0.2 : les règles Sigma
+- [x] **V0.2** : les règles au format Sigma (un sous-ensemble), taguées ATT&CK, chacune testée sur un journal qui la déclenche et un qui ne la déclenche pas.
 - [ ] V0.3 : la corrélation (rafales)
 - [ ] V0.4 : lire journald
 - [ ] V0.5 : métriques et alertes
@@ -36,6 +36,19 @@ flowchart LR
 - [ ] V0.7 : le conteneur
 - [ ] V0.8 : dans le homelab
 - [ ] V1.0 : la vitrine
+
+## Les règles
+Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https://github.com/SigmaHQ/sigma-specification). Les champs sont ceux du journal de Caddy, en chemin pointé (`request.uri`, `request.headers.User-Agent`, `status`).
+
+| Règle | Niveau | ATT&CK |
+|---|---|---|
+| `chemins-sensibles` : `/.env`, `/.git/`, WordPress, phpMyAdmin… | medium | T1595.003 |
+| `user-agent-outil` : sqlmap, Nikto, Nmap, Nuclei… | medium | T1595.002 |
+| `traversee-de-chemin` : `../` en clair ou encodé (`%2e%2e%2f`) | high | T1190 |
+
+Chaque règle a ses deux journaux d'exemple dans `regles/tests/<règle>/` : chaque ligne de `declenche.log` doit la déclencher, aucune ligne de `ne-declenche-pas.log`. Un seul test Go (`internal/regle/exemples_test.go`) les passe tous : une règle sans ses journaux, ou un journal sans sa règle, le fait échouer.
+
+**Le sous-ensemble de Sigma pris en charge :** sélections `champ: valeur` ou `champ: [liste]` (une valeur suffit), plusieurs champs dans une sélection (tous doivent correspondre) ; modificateurs `contains`, `startswith`, `endswith`, `re` (regex RE2) et `all` ; conditions avec `and`, `or`, `not`, parenthèses, `1 of sel_*` et `all of sel_*`. Les textes se comparent sans tenir compte de la casse, sauf `re`, comme le dit la spec. **Tout le reste est refusé au chargement** (jokers `*` et `?`, listes de mots-clés, `them`, agrégations, autres modificateurs, clés inconnues) : sonde ne démarre pas avec une règle qu'il ne comprendrait qu'à moitié.
 
 ## Sécurité
 - Les journaux sont traités comme **hostiles** : taille de ligne limitée, JSON validé, regex RE2 (temps linéaire, pas de ReDoS), texte nettoyé avant d'aller dans une alerte.
@@ -47,6 +60,7 @@ flowchart LR
 ```sh
 ./sonde -caddy exemples/caddy.log            # lit le fichier d'un coup
 ./sonde -caddy /chemin/acces.log -suivre     # le suit comme « tail -F », Ctrl+C pour arrêter
+./sonde -caddy exemples/caddy.log -regles regles   # n'affiche que les requêtes qui déclenchent une règle
 ```
 Chaque accès sort sur une ligne (heure, IP, méthode, URI, statut, user-agent), textes entre guillemets et échappés : `"/\x1b[31mrouge"` au lieu d'un terminal qui passe au rouge. Le bilan (lus, invalides, trop longs, ignorés) sort sur la sortie d'erreur.
 

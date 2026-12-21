@@ -1,0 +1,33 @@
+title: Chemin sensible demandé (scan de fichiers connus)
+id: ec6ab286-4493-4eee-bd25-25a9cbcaf298
+status: test
+description: |
+  Quelqu'un demande un fichier ou une page que les scanners cherchent sur tous les serveurs : secrets
+  (.env, .git, .aws, .ssh), WordPress, phpMyAdmin. Le homelab n'en a aucun : c'est un robot qui essaie
+  une liste de chemins. À surveiller si la réponse n'est pas un 404 (fichier réellement exposé).
+references:
+  - https://attack.mitre.org/techniques/T1595/003/
+author: Piotr
+date: 2026-12-21
+tags:
+  - attack.reconnaissance
+  - attack.t1595.003
+logsource:
+  product: caddy
+detection:
+  selection:
+    request.uri|contains:
+      - /.env
+      - /.git/
+      - /.aws/
+      - /.ssh/
+      - /wp-admin
+      - /wp-login.php
+      - /xmlrpc.php
+      - /phpmyadmin
+      - /server-status
+      - /.ds_store
+  condition: selection
+falsepositives:
+  - Un vrai WordPress ou phpMyAdmin derrière Caddy (aucun sur le homelab).
+level: medium

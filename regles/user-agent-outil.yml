@@ -1,0 +1,36 @@
+title: User-agent d'un outil de scan ou d'attaque
+id: 7ffe8c82-c34d-4f74-b64b-7ccea1c4b840
+status: test
+description: |
+  La requête annonce un outil de scan de vulnérabilités ou de force brute (sqlmap, Nikto, Nmap, Nuclei…).
+  Un attaquant soigneux change son user-agent : cette règle attrape surtout les robots pressés, et elle
+  ne prouve rien quand elle se tait.
+references:
+  - https://attack.mitre.org/techniques/T1595/002/
+author: Piotr
+date: 2026-12-21
+tags:
+  - attack.reconnaissance
+  - attack.t1595.002
+logsource:
+  product: caddy
+detection:
+  selection:
+    request.headers.User-Agent|contains:
+      - sqlmap
+      - nikto
+      - nmap scripting engine
+      - masscan
+      - zgrab
+      - nuclei
+      - gobuster
+      - dirbuster
+      - feroxbuster
+      - fuzz faster u fool
+      - wfuzz
+      - wpscan
+      - hydra
+  condition: selection
+falsepositives:
+  - Un test de sécurité que je lance moi-même contre le homelab.
+level: medium

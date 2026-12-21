@@ -55,5 +55,34 @@ muter "bruit du flottant affiché" $F '.Round(time.Microsecond)' '' $M
 muter "URI affichée sans échappement" $F '"%s %q %q %q %d %q"' '"%s %q %q %s %d %q"' $M
 muter "user-agent en liste ignoré" $F 'v = liste[0]' '_ = liste' $M
 
+# ---------- V0.2 : règles Sigma (chargement, sélections, conditions) ----------
+M=./internal/regle/
+F=internal/regle/selection.go
+muter "casse du journal prise en compte" $F 'return func(t string) bool { return strings.ToLower(t) == v }, nil' 'return func(t string) bool { return t == v }, nil' $M
+muter "valeur de la règle pas en minuscules" $F 'v = strings.ToLower(v)' 'v = strings.TrimSpace(v)' $M
+muter "contains sensible à la casse" $F 'return func(t string) bool { return strings.Contains(strings.ToLower(t), v) }, nil' 'return func(t string) bool { return strings.Contains(t, v) }, nil' $M
+muter "|all ignoré" $F 'if tous && !trouve {' 'if false && !trouve {' $M
+muter "un seul champ de la sélection suffit" $F 'if !c(e) {' 'if !c(e) && false {' $M
+muter "jokers acceptés" $F 'if strings.ContainsAny(v, "*?") || strings.Contains(v, `\\`) {' 'if false {' $M
+muter "regex qui accepte tout acceptée" $F 'if re.MatchString("") {' 'if false {' $M
+muter "contains vide accepté" $F 'if mode != "" && v == "" {' 'if false {' $M
+muter "nombre du journal pas lu" $F "return []string{strconv.FormatFloat(v, 'f', -1, 64)}" 'return nil' $M
+muter "en-tête en liste ignoré" $F 'textes = append(textes, enTextes(element)...)' '_ = element' $M
+muter "entier de la règle perdu" $F 'textes[i] = strconv.Itoa(v)' 'textes[i] = ""' $M
+F=internal/regle/condition.go
+muter "and lu comme or" $F 'gauche = func(e evenement.Evenement) bool { return g(e) && droite(e) }' 'gauche = func(e evenement.Evenement) bool { return g(e) || droite(e) }' $M
+muter "not ignoré" $F 'return func(e evenement.Evenement) bool { return !c(e) }, nil' 'return c, nil' $M
+muter "all of lu comme 1 of" $F 'return a.quantifie(mot == "all")' 'return a.quantifie(false)' $M
+muter "mot en trop accepté" $F 'if reste := a.suivant(); reste != "" {' 'if reste := a.suivant(); false && reste != "" {' $M
+muter "parenthèse non fermée acceptée" $F 'if a.suivant() != ")" {' 'if false {' $M
+muter "motif qui prend toutes les sélections" $F 'if ok, _ := path.Match(motif, nom); ok {' 'if ok, _ := path.Match(motif, nom); ok || true {' $M
+F=internal/regle/regle.go
+muter "clé inconnue acceptée" $F 'dec.KnownFields(true)' 'dec.KnownFields(false)' $M
+muter "second document accepté" $F 'if err := dec.Decode(new(any)); !errors.Is(err, io.EOF) {' 'if err := dec.Decode(new(any)); !errors.Is(err, io.EOF) && false {' $M
+muter "règle appliquée à toutes les sources" $F 'return e.Source == r.Source && r.condition(e)' 'return r.condition(e)' $M
+muter "règle sans technique ATT&CK acceptée" $F 'if !technique {' 'if !technique && false {' $M
+muter "id en double accepté" $F 'if autre, pris := ids[r.ID]; pris {' 'if autre, pris := ids[r.ID]; false && pris {' $M
+muter "dossier sans règle accepté" $F 'if len(regles) == 0 {' 'if false {' $M
+
 echo "Mutations à revoir : $problemes"
 exit $problemes

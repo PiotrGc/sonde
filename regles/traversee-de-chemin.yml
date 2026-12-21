@@ -1,0 +1,27 @@
+title: Traversée de chemin dans l'URI
+id: 6f79ff97-3807-4754-b3f6-7c54eae6a61e
+status: test
+description: |
+  L'URI contient « ../ » (ou « ..\ »), en clair ou encodé, pour sortir du dossier servi et lire un fichier
+  du système (/etc/passwd). C'est une tentative d'exploitation, pas une simple reconnaissance. Caddy
+  nettoie le chemin avant de servir un fichier : à vérifier quand même le statut de la réponse.
+references:
+  - https://attack.mitre.org/techniques/T1190/
+  - https://owasp.org/www-community/attacks/Path_Traversal
+author: Piotr
+date: 2026-12-21
+tags:
+  - attack.initial-access
+  - attack.t1190
+logsource:
+  product: caddy
+detection:
+  selection:
+    # Deux points puis un séparateur, chacun en clair ou encodé : %2e = « . », %2f = « / », %5c = « \ »,
+    # et %252e, %252f, %255c = les mêmes encodés deux fois (pour passer un filtre qui décode une seule fois).
+    # (?i) : %2E et %2e. Passe : /../, /..%2f, /%2e%2e/, /..\ ; ne passe pas : /v1.2/, /fichier..txt.
+    request.uri|re: '(?i)(\.|%2e|%252e){2}(/|\\|%2f|%5c|%252f|%255c)'
+  condition: selection
+falsepositives:
+  - Aucun connu sur le homelab.
+level: high

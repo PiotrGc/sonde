@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -69,7 +70,12 @@ func ajouter(t *testing.T, chemin, texte string) {
 
 // TestSuivreRotationEtTroncature : les lignes ajoutées sont lues ; après une rotation (renommé, recréé)
 // on lit le nouveau fichier depuis son début ; après une troncature, on repart du début.
+// LINUX SEULEMENT : Windows refuse de renommer un fichier ouvert par un autre lecteur, donc la rotation
+// ne se simule pas là-bas. Sonde ne tourne que sous Linux (le homelab).
 func TestSuivreRotationEtTroncature(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("LINUX SEULEMENT : Windows ne renomme pas un fichier ouvert")
+	}
 	chemin := filepath.Join(t.TempDir(), "acces.log")
 	ajouter(t, chemin, "a\n")
 	lignes, arreter := suivi(t, chemin, true)
