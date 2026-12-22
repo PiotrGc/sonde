@@ -1,0 +1,27 @@
+title: Rafale de 401 (essai de mots de passe)
+id: 25199272-99d9-4b10-8e46-d1d1ad0f2200
+status: test
+description: |
+  Au moins 10 réponses 401 en une minute pour la même IP : quelqu'un essaie des mots de passe à la suite.
+  À regarder tout de suite : une réponse 200 de la même IP juste après (mot de passe trouvé).
+references:
+  - https://attack.mitre.org/techniques/T1110/001/
+  - https://github.com/SigmaHQ/sigma-specification/blob/v2.1.0/specification/sigma-correlation-rules-specification.md
+author: Piotr
+date: 2026-12-22
+tags:
+  - attack.credential-access
+  - attack.t1110.001
+correlation:
+  type: event_count
+  rules:
+    - bf74e12f-a83b-4fa2-aff8-bd550e59566b  # reponse-401.yml
+  group-by:
+    - request.client_ip
+  timespan: 1m
+  condition:
+    gte: 10
+falsepositives:
+  - Une page protégée qui charge beaucoup de fichiers avant que le navigateur envoie le mot de passe.
+  - Un script ou une application avec un ancien mot de passe enregistré.
+level: high

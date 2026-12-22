@@ -29,7 +29,7 @@ flowchart LR
 - [x] **V0.0** : le dépôt, `sonde -version`, le format commun des événements et ses tests.
 - [x] **V0.1** : lire le journal d'accès de Caddy, d'un coup ou en le suivant comme `tail -F` (rotation comprise) ; lignes géantes jetées, en-têtes secrets retirés, texte échappé avant affichage.
 - [x] **V0.2** : les règles au format Sigma (un sous-ensemble), taguées ATT&CK, chacune testée sur un journal qui la déclenche et un qui ne la déclenche pas.
-- [ ] V0.3 : la corrélation (rafales)
+- [x] **V0.3** : la corrélation (rafales de 401 et de 404 par IP), en fenêtre glissante, avec une mémoire bornée et une seule alerte par fenêtre.
 - [ ] V0.4 : lire journald
 - [ ] V0.5 : métriques et alertes
 - [ ] V0.6 : le tableau Grafana
@@ -45,10 +45,33 @@ Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https:/
 | `chemins-sensibles` : `/.env`, `/.git/`, WordPress, phpMyAdmin… | medium | T1595.003 |
 | `user-agent-outil` : sqlmap, Nikto, Nmap, Nuclei… | medium | T1595.002 |
 | `traversee-de-chemin` : `../` en clair ou encodé (`%2e%2e%2f`) | high | T1190 |
+| `rafale-401` : 10 réponses 401 en 1 min pour la même IP | high | T1110.001 |
+| `rafale-404` : 30 réponses 404 en 1 min pour la même IP | medium | T1595.003 |
+| `reponse-401`, `reponse-404` : comptées par les deux rafales, jamais affichées seules | informational | T1110.001, T1595.003 |
 
-Chaque règle a ses deux journaux d'exemple dans `regles/tests/<règle>/` : chaque ligne de `declenche.log` doit la déclencher, aucune ligne de `ne-declenche-pas.log`. Un seul test Go (`internal/regle/exemples_test.go`) les passe tous : une règle sans ses journaux, ou un journal sans sa règle, le fait échouer.
+Chaque règle a ses deux journaux d'exemple dans `regles/tests/<règle>/` : chaque ligne de `declenche.log` doit la déclencher, aucune ligne de `ne-declenche-pas.log`. Pour une rafale, `declenche.log` entier doit donner une seule alerte. Un seul test Go (`internal/regle/exemples_test.go`) les passe tous : une règle sans ses journaux, ou un journal sans sa règle, le fait échouer.
 
 **Le sous-ensemble de Sigma pris en charge :** sélections `champ: valeur` ou `champ: [liste]` (une valeur suffit), plusieurs champs dans une sélection (tous doivent correspondre) ; modificateurs `contains`, `startswith`, `endswith`, `re` (regex RE2) et `all` ; conditions avec `and`, `or`, `not`, parenthèses, `1 of sel_*` et `all of sel_*`. Les textes se comparent sans tenir compte de la casse, sauf `re`, comme le dit la spec. **Tout le reste est refusé au chargement** (jokers `*` et `?`, listes de mots-clés, `them`, agrégations, autres modificateurs, clés inconnues) : sonde ne démarre pas avec une règle qu'il ne comprendrait qu'à moitié.
+
+### Les rafales (corrélation)
+Une rafale est une règle de corrélation Sigma : elle compte les événements vus par une autre règle.
+```yaml
+correlation:
+  type: event_count
+  rules:
+    - bf74e12f-a83b-4fa2-aff8-bd550e59566b  # reponse-401.yml
+  group-by:
+    - request.client_ip
+  timespan: 1m
+  condition:
+    gte: 10
+```
+- **Fenêtre glissante** : sonde regarde la minute qui précède chaque événement. Avec une fenêtre fixe (de 18:00 à 18:01), 8 essais à la fin d'une minute et 6 au début de la suivante passeraient inaperçus.
+- **Une alerte par fenêtre** : 50 essais en 30 secondes donnent une alerte, pas 41. Une attaque qui dure alerte de nouveau à chaque minute.
+- **Mémoire bornée** : au plus 10 000 IP suivies par règle (11 Mio mesurés pour `rafale-404`). Au-delà, l'IP la moins récemment active est oubliée, et le bilan le dit (`groupes perdus`).
+- **Pris en charge** : `event_count`, une ou plusieurs règles par `id`, `group-by`, `timespan` (`30s`, `1m`, `2h`, `1d`), `gte` de 1 à 1000. Le reste est refusé au chargement (`value_count`, `temporal`, `gt`, `aliases`, `generate`, corrélation de corrélations…).
+
+**Ce que les rafales ne voient pas :** un attaquant lent (9 essais par minute), ou un attaquant qui change d'IP à chaque essai (facile en IPv6, où une seule machine dispose de tout un bloc d'adresses).
 
 ## Sécurité
 - Les journaux sont traités comme **hostiles** : taille de ligne limitée, JSON validé, regex RE2 (temps linéaire, pas de ReDoS), texte nettoyé avant d'aller dans une alerte.
@@ -61,8 +84,9 @@ Chaque règle a ses deux journaux d'exemple dans `regles/tests/<règle>/` : chaq
 ./sonde -caddy exemples/caddy.log            # lit le fichier d'un coup
 ./sonde -caddy /chemin/acces.log -suivre     # le suit comme « tail -F », Ctrl+C pour arrêter
 ./sonde -caddy exemples/caddy.log -regles regles   # n'affiche que les requêtes qui déclenchent une règle
+./sonde -caddy regles/tests/rafale-401/declenche.log -regles regles   # 14 essais de mot de passe → une alerte
 ```
-Chaque accès sort sur une ligne (heure, IP, méthode, URI, statut, user-agent), textes entre guillemets et échappés : `"/\x1b[31mrouge"` au lieu d'un terminal qui passe au rouge. Le bilan (lus, invalides, trop longs, ignorés) sort sur la sortie d'erreur.
+Chaque accès sort sur une ligne (heure, IP, méthode, URI, statut, user-agent), textes entre guillemets et échappés : `"/\x1b[31mrouge"` au lieu d'un terminal qui passe au rouge. Le bilan (lus, invalides, trop longs, ignorés, détections, groupes perdus) sort sur la sortie d'erreur.
 
 ## Développer
 Go n'est pas installé sur l'hôte : tout passe par l'image officielle, épinglée par digest (`scripts/go.sh`).

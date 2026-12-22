@@ -1,7 +1,7 @@
 // Paquet regle : charger des règles de détection au format Sigma (un sous-ensemble de la spec v2.1) et dire
 // si un Evenement y correspond.
 // Utilisé par : main.go (option -regles) et le test des journaux d'exemple (regles/tests/).
-// Ce qu'il ne fait pas : les rafales (corrélation, V0.3) ni les alertes (V0.5).
+// Les rafales (corrélation) sont dans correlation.go. Ce qu'il ne fait pas : les alertes (V0.5).
 // Tout ce qui sort du sous-ensemble est REFUSÉ au chargement, jamais ignoré en silence : une règle à moitié
 // comprise ne détecterait pas ce qu'elle annonce, et personne ne le verrait.
 package regle
@@ -26,34 +26,55 @@ import (
 //   - Nom    : le nom du fichier sans extension ; il relie la règle à ses journaux de test (regles/tests/<Nom>/).
 //   - Source : la source d'événements visée (logsource.product), « caddy » pour l'instant.
 //   - Tags   : les tags ATT&CK, tels qu'écrits dans la règle (« attack.t1595.003 »).
+//   - Comptee : une corrélation compte cette règle ; elle ne doit donc pas alerter seule (un 401 isolé n'est
+//     rien, dix en une minute si). C'est ce que dit la spec quand « generate » est absent.
+//
+// Une règle a soit une condition (règle simple), soit une correlation (rafale), jamais les deux.
 type Regle struct {
 	Nom, Titre, ID, Niveau, Source string
 	Tags                           []string
+	Comptee                        bool
 	condition                      condition
+	correlation                    *correlation
 }
 
-// Correspond dit si l'événement déclenche la règle : bonne source, et condition vraie.
+// Correspond dit si l'événement déclenche la règle. Règle simple : bonne source, et condition vraie.
+// Corrélation : cet événement complète une rafale. Elle garde un compte d'un appel à l'autre : lui passer
+// chaque événement une seule fois, dans l'ordre du journal.
 func (r *Regle) Correspond(e evenement.Evenement) bool {
+	if r.correlation != nil {
+		return r.correlation.compter(e)
+	}
 	return e.Source == r.Source && r.condition(e)
+}
+
+// GroupesPerdus rend le nombre de groupes (IP) qu'une corrélation a oubliés alors qu'ils étaient encore
+// actifs, faute de place : au-dessus de 0, des rafales ont pu passer inaperçues. Toujours 0 pour une règle simple.
+func (r *Regle) GroupesPerdus() int {
+	if r.correlation == nil {
+		return 0
+	}
+	return r.correlation.perdus
 }
 
 // fichier est la forme YAML d'une règle Sigma, limitée aux clés que Sonde comprend. Le décodeur est réglé
 // pour refuser toute autre clé (KnownFields) : une faute de frappe (« lvel ») ne passe pas inaperçue.
 // Les clés descriptives (description, references…) ne changent rien à la détection, mais un analyste les lit.
 type fichier struct {
-	Title          string         `yaml:"title"`
-	ID             string         `yaml:"id"`
-	Status         string         `yaml:"status"`
-	Description    string         `yaml:"description"`
-	References     []string       `yaml:"references"`
-	Author         string         `yaml:"author"`
-	Date           string         `yaml:"date"`
-	Modified       string         `yaml:"modified"`
-	Tags           []string       `yaml:"tags"`
-	Logsource      logsource      `yaml:"logsource"`
-	Detection      map[string]any `yaml:"detection"`
-	Falsepositives []string       `yaml:"falsepositives"`
-	Level          string         `yaml:"level"`
+	Title          string           `yaml:"title"`
+	ID             string           `yaml:"id"`
+	Status         string           `yaml:"status"`
+	Description    string           `yaml:"description"`
+	References     []string         `yaml:"references"`
+	Author         string           `yaml:"author"`
+	Date           string           `yaml:"date"`
+	Modified       string           `yaml:"modified"`
+	Tags           []string         `yaml:"tags"`
+	Logsource      logsource        `yaml:"logsource"`
+	Detection      map[string]any   `yaml:"detection"`
+	Falsepositives []string         `yaml:"falsepositives"`
+	Level          string           `yaml:"level"`
+	Correlation    *correlationYAML `yaml:"correlation"`
 }
 
 // logsource : seul product est pris en charge ; il nomme directement la source d'événements de Sonde.
@@ -82,6 +103,7 @@ var (
 )
 
 // Analyser lit et compile une règle. nom sert de Nom (le fichier sans extension).
+// Une corrélation ne se déclenche pas encore : Charger la relie d'abord aux règles qu'elle compte.
 // Rend une erreur pour un YAML invalide, une clé inconnue, une métadonnée manquante ou fausse, ou une
 // détection hors du sous-ensemble pris en charge.
 func Analyser(nom string, donnees []byte) (*Regle, error) {
@@ -106,18 +128,26 @@ func Analyser(nom string, donnees []byte) (*Regle, error) {
 		return nil, fmt.Errorf("level %q : attendu l'un de %v", f.Level, niveaux)
 	case f.Status != "" && !slices.Contains(statuts, f.Status):
 		return nil, fmt.Errorf("status %q : attendu l'un de %v", f.Status, statuts)
-	case !slices.Contains(sourcesConnues, f.Logsource.Product):
+	case f.Correlation != nil && (f.Logsource != logsource{} || f.Detection != nil):
+		return nil, errors.New("correlation : ni logsource ni detection, ils sont dans la règle comptée")
+	case f.Correlation == nil && !slices.Contains(sourcesConnues, f.Logsource.Product):
 		return nil, fmt.Errorf("logsource.product %q : attendu l'un de %v", f.Logsource.Product, sourcesConnues)
 	}
 	if err := verifierTags(f.Tags); err != nil {
 		return nil, err
 	}
-	cond, err := compilerDetection(f.Detection)
-	if err != nil {
+	r := &Regle{Nom: nom, Titre: f.Title, ID: f.ID, Niveau: f.Level, Source: f.Logsource.Product, Tags: f.Tags}
+	var err error
+	if f.Correlation != nil {
+		if r.correlation, err = compilerCorrelation(*f.Correlation); err != nil {
+			return nil, fmt.Errorf("correlation : %w", err)
+		}
+		return r, nil
+	}
+	if r.condition, err = compilerDetection(f.Detection); err != nil {
 		return nil, fmt.Errorf("detection : %w", err)
 	}
-	return &Regle{Nom: nom, Titre: f.Title, ID: f.ID, Niveau: f.Level, Source: f.Logsource.Product,
-		Tags: f.Tags, condition: cond}, nil
+	return r, nil
 }
 
 // verifierTags : seuls les tags ATT&CK sont pris en charge, et il en faut au moins un de technique. C'est
@@ -141,7 +171,8 @@ func verifierTags(tags []string) error {
 
 // Charger lit toutes les règles (*.yml, *.yaml) d'un dossier, sans descendre dans les sous-dossiers (les
 // journaux de test vivent dans regles/tests/). Une seule règle fausse fait échouer tout le chargement :
-// Sonde ne démarre pas avec une partie de ses règles. Deux règles au même id aussi.
+// Sonde ne démarre pas avec une partie de ses règles. Deux règles au même id aussi, comme une corrélation
+// qui compte une règle absente du dossier.
 // Rend les règles dans l'ordre des noms de fichier.
 func Charger(dossier string) ([]*Regle, error) {
 	entrees, err := os.ReadDir(dossier) // déjà triées par nom
@@ -171,6 +202,9 @@ func Charger(dossier string) ([]*Regle, error) {
 	}
 	if len(regles) == 0 {
 		return nil, fmt.Errorf("%s : aucune règle (*.yml)", dossier)
+	}
+	if err := relier(regles); err != nil {
+		return nil, err
 	}
 	return regles, nil
 }

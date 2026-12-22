@@ -1,0 +1,22 @@
+title: Réponse 401 (authentification refusée)
+id: bf74e12f-a83b-4fa2-aff8-bd550e59566b
+status: test
+description: |
+  Une requête sans mot de passe valide. Isolée, elle ne dit rien : c'est la première réponse normale d'une
+  page protégée. Elle sert de brique à rafale-401, qui les compte ; elle ne s'affiche pas seule.
+references:
+  - https://attack.mitre.org/techniques/T1110/001/
+author: Piotr
+date: 2026-12-22
+tags:
+  - attack.credential-access
+  - attack.t1110.001
+logsource:
+  product: caddy
+detection:
+  selection:
+    status: 401
+  condition: selection
+falsepositives:
+  - Toute première visite d'une page protégée (d'où le comptage par rafale-401).
+level: informational

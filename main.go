@@ -1,6 +1,6 @@
 // Sonde : un mini-SIEM pour le homelab. Il lit les journaux (Caddy, journald), applique des règles au format
-// Sigma et alerte. En V0.2, il lit le journal d'accès de Caddy et affiche chaque requête, ou, avec -regles,
-// seulement celles qui déclenchent une règle. Les rafales arrivent en V0.3, les alertes en V0.5.
+// Sigma et alerte. En V0.3, il lit le journal d'accès de Caddy et affiche chaque requête, ou, avec -regles,
+// seulement celles qui déclenchent une règle, rafales comprises. Les alertes arrivent en V0.5.
 package main
 
 import (
@@ -20,7 +20,7 @@ import (
 )
 
 // version est affichée par « sonde -version ». Elle suit les versions du plan (V0.1 → 0.1.0).
-const version = "0.2.0"
+const version = "0.3.0"
 
 func main() {
 	afficherVersion := flag.Bool("version", false, "affiche la version et quitte")
@@ -55,7 +55,8 @@ func main() {
 
 // lireCaddy lit le journal de Caddy (d'un coup, ou en le suivant) et affiche sur la sortie standard :
 //   - sans règles : un résumé de chaque accès ;
-//   - avec règles : une ligne par détection (niveau, titre, tags ATT&CK, résumé de l'accès).
+//   - avec règles : une ligne par détection (niveau, titre, tags ATT&CK, résumé de l'accès). Pour une rafale,
+//     c'est l'accès qui atteint le seuil. Les règles comptées par une corrélation ne s'affichent pas seules.
 //
 // Le bilan des lignes sort ensuite sur la sortie d'erreur.
 // shortcut: le suivi relit tout le fichier au démarrage ; à revoir en V0.5, quand une détection déclenchera une alerte.
@@ -75,7 +76,7 @@ func lireCaddy(chemin string, suivre bool, regles []*regle.Regle) error {
 		default:
 			lues++
 			for _, r := range regles {
-				if r.Correspond(e) {
+				if !r.Comptee && r.Correspond(e) {
 					detections++
 					fmt.Printf("DÉTECTION %s %q [%s] %s\n", r.Niveau, r.Titre, strings.Join(r.Tags, " "), caddy.Resume(e))
 				}
@@ -97,7 +98,11 @@ func lireCaddy(chemin string, suivre bool, regles []*regle.Regle) error {
 		defer f.Close()
 		err = lecture.Lire(f, d, rendre)
 	}
-	fmt.Fprintf(os.Stderr, "sonde : accès lus %d, lignes invalides %d, trop longues %d, autres journaux ignorés %d, détections %d\n",
-		lues, invalides, d.Jetees, ignorees, detections)
+	perdus := 0
+	for _, r := range regles {
+		perdus += r.GroupesPerdus()
+	}
+	fmt.Fprintf(os.Stderr, "sonde : accès lus %d, lignes invalides %d, trop longues %d, autres journaux ignorés %d, détections %d, groupes perdus (mémoire pleine) %d\n",
+		lues, invalides, d.Jetees, ignorees, detections, perdus)
 	return err
 }

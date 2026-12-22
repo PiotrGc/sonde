@@ -1,6 +1,7 @@
 // Le test « detection-as-code » : chaque règle de regles/ est passée sur ses deux journaux d'exemple,
 // regles/tests/<règle>/declenche.log (chaque ligne DOIT la déclencher) et ne-declenche-pas.log (AUCUNE ligne
-// ne doit la déclencher). Une règle sans ses deux journaux fait échouer le test, un dossier de test sans
+// ne doit la déclencher). Pour une rafale (corrélation), c'est le journal entier qui compte : declenche.log
+// donne UNE alerte, pas une par ligne. Une règle sans ses deux journaux fait échouer le test, un dossier de test sans
 // règle aussi : on ne peut pas ajouter, renommer ou casser une règle sans que ce test le voie.
 package regle
 
@@ -27,9 +28,13 @@ func TestReglesSurLeursJournaux(t *testing.T) {
 		t.Fatal(err)
 	}
 	noms := map[string]bool{}
-	for _, r := range regles {
+	for n, r := range regles {
 		noms[r.Nom] = true
 		t.Run(r.Nom, func(t *testing.T) {
+			if r.correlation != nil {
+				essayerRafale(t, n)
+				return
+			}
 			for fichier, attendu := range map[string]bool{"declenche.log": true, "ne-declenche-pas.log": false} {
 				evenements := lireJournal(t, r.Source, filepath.Join(dossierTests, r.Nom, fichier))
 				if len(evenements) == 0 {
@@ -51,6 +56,31 @@ func TestReglesSurLeursJournaux(t *testing.T) {
 	for _, d := range dossiers {
 		if !noms[d.Name()] {
 			t.Errorf("regles/tests/%s : aucune règle de ce nom", d.Name())
+		}
+	}
+}
+
+// essayerRafale passe la n-ième règle, une corrélation, sur ses deux journaux et compte ses alertes.
+// Les règles sont rechargées pour chaque journal : une corrélation garde son compte d'un événement à l'autre.
+func essayerRafale(t *testing.T, n int) {
+	t.Helper()
+	for fichier, attendu := range map[string]int{"declenche.log": 1, "ne-declenche-pas.log": 0} {
+		regles, err := Charger(dossierRegles)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, alertes := regles[n], 0
+		evenements := lireJournal(t, r.Source, filepath.Join(dossierTests, r.Nom, fichier))
+		if len(evenements) == 0 {
+			t.Errorf("%s : journal vide", fichier)
+		}
+		for _, e := range evenements {
+			if r.Correspond(e) {
+				alertes++
+			}
+		}
+		if alertes != attendu {
+			t.Errorf("%s : %d alertes, attendu %d", fichier, alertes, attendu)
 		}
 	}
 }

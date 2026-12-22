@@ -1,0 +1,22 @@
+title: Réponse 404 (page introuvable)
+id: fed412a4-fcef-477d-b8a2-75de141a582c
+status: test
+description: |
+  Une adresse qui n'existe pas. Isolée, elle ne dit rien (lien mort, favicon absent). Elle sert de brique
+  à rafale-404, qui les compte ; elle ne s'affiche pas seule.
+references:
+  - https://attack.mitre.org/techniques/T1595/003/
+author: Piotr
+date: 2026-12-22
+tags:
+  - attack.reconnaissance
+  - attack.t1595.003
+logsource:
+  product: caddy
+detection:
+  selection:
+    status: 404
+  condition: selection
+falsepositives:
+  - Tout lien mort (d'où le comptage par rafale-404).
+level: informational

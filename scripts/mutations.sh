@@ -84,5 +84,26 @@ muter "règle sans technique ATT&CK acceptée" $F 'if !technique {' 'if !techniq
 muter "id en double accepté" $F 'if autre, pris := ids[r.ID]; pris {' 'if autre, pris := ids[r.ID]; false && pris {' $M
 muter "dossier sans règle accepté" $F 'if len(regles) == 0 {' 'if false {' $M
 
+# ---------- V0.3 : la corrélation (rafales) ----------
+F=internal/regle/correlation.go
+muter "seuil dépassé au lieu d'atteint" $F 'if len(g.heures) < c.seuil ||' 'if len(g.heures) <= c.seuil ||' $M
+muter "fenêtre de temps ignorée" $F 'e.Heure.Sub(g.heures[0]) >= c.fenetre ||' 'false ||' $M
+muter "accès à une minute pile compté" $F 'e.Heure.Sub(g.heures[0]) >= c.fenetre' 'e.Heure.Sub(g.heures[0]) > c.fenetre' $M
+muter "une alerte par requête" $F 'g.muet = e.Heure.Add(c.fenetre)' 'g.muet = e.Heure' $M
+muter "heures gardées sans limite" $F 'g.heures = slices.Delete(g.heures, 0, 1)' 'g.heures = slices.Clone(g.heures)' $M
+muter "IP comptées ensemble" $F 'fmt.Appendf(nil, "%q", valeurs)' 'fmt.Appendf(nil, "%d", len(valeurs))' $M
+muter "accès sans IP compté" $F 'len(valeurs[i]) == 0 {' 'len(valeurs[i]) == 0 && false {' $M
+muter "plafond de groupes ignoré" $F 'if c.ordre.Len() >= maxGroupes {' 'if false {' $M
+muter "groupes perdus pas comptés" $F 'c.perdus++' 'c.perdus += 0' $M
+muter "groupe actif oublié en premier" $F 'c.ordre.MoveToFront(element)' '_ = element' $M
+muter "vieux groupes jamais oubliés" $F '.Abs() < c.fenetre {' '.Abs() < c.fenetre || true {' $M
+muter "horloge qui recule ignorée" $F 'if e.Heure.Sub(heures[len(heures)-1]).Abs() < c.fenetre {' 'if e.Heure.Sub(heures[len(heures)-1]) < c.fenetre {' $M
+muter "groupe oublié laissé dans la table" $F 'delete(c.groupes, c.ordre.Remove(element).(*groupe).cle)' 'c.ordre.Remove(element)' $M
+muter "corrélation de corrélation acceptée" $F 'b.ID == id && b.correlation == nil' 'b.ID == id' $M
+muter "règle comptée affichée seule" $F 'regles[i].Comptee = true' 'regles[i].Comptee = false' $M
+muter "seuil sans maximum" $F '|| y.Condition.Gte > maxSeuil:' '|| false:' $M
+F=internal/regle/regle.go
+muter "logsource accepté dans une corrélation" $F '(f.Logsource != logsource{} || f.Detection != nil)' '(f.Detection != nil)' $M
+
 echo "Mutations à revoir : $problemes"
 exit $problemes
