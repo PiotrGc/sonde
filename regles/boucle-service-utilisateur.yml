@@ -14,8 +14,9 @@ tags:
 correlation:
   type: event_count
   rules:
-    - d1f6e084-92ab-4d7c-a350-4b8c7e2f9d16  # redemarrage-service.yml
+    - f27a90c5-3d48-4e61-b7f2-9c0e5a1d8b43  # redemarrage-service-utilisateur.yml
   group-by:
+    - _UID
     - USER_UNIT
   timespan: 10m
   condition:

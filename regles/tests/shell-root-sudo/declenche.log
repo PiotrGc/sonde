@@ -5,3 +5,4 @@
 {"__REALTIME_TIMESTAMP":"1766253840000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"   alice : PWD=/home/alice ; USER=root ; ENV=A=b ; COMMAND=/usr/bin/sh","_COMM":"sudo","_UID":"1000"}
 {"__REALTIME_TIMESTAMP":"1766253900000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"   alice : USER=root ; COMMAND=/usr/bin/fish","_COMM":"sudo","_UID":"1000"}
 {"__REALTIME_TIMESTAMP":"1766253960000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"   alice : TTY=pts/0 ; PWD=/tmp/3 incorrect password attempts ; USER=root ; COMMAND=/tmp/../usr/bin/bash","_COMM":"sudo","_UID":"1000"}
+{"__REALTIME_TIMESTAMP":"1766254020000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"   alice : TTY=pts/0 ; PWD=/tmp/a\nb ; USER=root ; COMMAND=/usr/bin/bash","_COMM":"sudo","_UID":"1000"}

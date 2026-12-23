@@ -4,7 +4,8 @@
 //
 // À qui se fier dans une entrée : les champs qui commencent par « _ » (_COMM, _UID…) sont écrits par journald, un
 // programme ne peut pas les falsifier. Les autres (MESSAGE, SYSLOG_IDENTIFIER…) viennent du programme : n'importe
-// quel compte peut écrire « logger -t sudo … ». Il peut donc provoquer une fausse alerte, pas en cacher une vraie.
+// quel compte peut écrire « logger -t sudo … ». Il peut donc provoquer une fausse alerte. Une corrélation doit, elle,
+// s'appuyer sur un champ sûr : une fausse rafale ferait taire l'alerte pendant une fenêtre (voir redemarrage-service).
 package journald
 
 import (

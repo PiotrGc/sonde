@@ -1,0 +1,24 @@
+title: Service utilisateur redémarré par systemd
+id: f27a90c5-3d48-4e61-b7f2-9c0e5a1d8b43
+status: test
+description: |
+  systemd relance un service qui s'est arrêté tout seul (Restart=), repéré par son MESSAGE_ID. Isolé, ce n'est
+  rien ; il sert de brique à boucle-service-utilisateur, et ne s'affiche pas seul.
+  Le systemd de chaque compte tourne avec ses droits : un compte peut inventer ces lignes, mais seulement pour
+  lui-même (boucle-service-utilisateur compte par _UID, que journald garantit).
+references:
+  - https://github.com/systemd/systemd/blob/main/src/systemd/sd-messages.h
+author: Piotr
+date: 2026-12-23
+tags:
+  - sonde.disponibilite
+logsource:
+  product: journald
+detection:
+  selection:
+    MESSAGE_ID: '5eb03494b6584870a536b337290809b3'
+    USER_UNIT|endswith: .service
+  condition: selection
+falsepositives:
+  - Un service qui plante une fois et repart (d'où le comptage).
+level: informational
