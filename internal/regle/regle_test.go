@@ -192,7 +192,7 @@ func TestReglesRefusees(t *testing.T) {
 		"statut inconnu":            remplacer("status: test", "status: fini"),
 		"sans technique ATT&CK":     remplacer("  - attack.t1595.003\n", ""),
 		"tag hors attack":           remplacer("  - attack.t1595.003", "  - attack.t1595.003\n  - cve.2021-44228"),
-		"tag sonde inconnu":        remplacer("  - attack.t1595.003", "  - sonde.autre"),
+		"tag sonde inconnu":         remplacer("  - attack.t1595.003", "  - sonde.autre"),
 		"source inconnue":           remplacer("product: caddy", "product: windows"),
 		"logsource service":         remplacer("product: caddy", "product: caddy\n  service: sshd"),
 		"deux documents":            []byte(valide + "---\n" + valide),
