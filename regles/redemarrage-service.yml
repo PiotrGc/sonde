@@ -1,0 +1,21 @@
+title: Service redémarré par systemd
+id: d1f6e084-92ab-4d7c-a350-4b8c7e2f9d16
+status: test
+description: |
+  systemd relance un service qui s'est arrêté tout seul (Restart=), repéré par son MESSAGE_ID. Isolé, ce n'est
+  rien ; il sert de brique à boucle-service et boucle-service-utilisateur, et ne s'affiche pas seul.
+references:
+  - https://github.com/systemd/systemd/blob/main/src/systemd/sd-messages.h
+author: Piotr
+date: 2026-12-23
+tags:
+  - sonde.disponibilite
+logsource:
+  product: journald
+detection:
+  selection:
+    MESSAGE_ID: '5eb03494b6584870a536b337290809b3'
+  condition: selection
+falsepositives:
+  - Un service qui plante une fois et repart (d'où le comptage).
+level: informational

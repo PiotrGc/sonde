@@ -1,0 +1,28 @@
+title: Ouverture de session
+id: b7d2960e-4a3f-4c15-8e0b-96f1c2ad3785
+status: test
+description: |
+  systemd-logind a ouvert une session (écran de connexion, console, SSH), repérée par son MESSAGE_ID, qui ne
+  change pas d'une version à l'autre. À regarder : une heure ou un compte inhabituels.
+  Le filtre écarte les sessions que personne n'ouvre : le gestionnaire « systemd --user » et l'écran de connexion.
+references:
+  - https://attack.mitre.org/techniques/T1078/
+  - https://github.com/systemd/systemd/blob/main/src/systemd/sd-messages.h
+author: Piotr
+date: 2026-12-23
+tags:
+  - attack.initial-access
+  - attack.t1078
+logsource:
+  product: journald
+detection:
+  selection:
+    MESSAGE_ID: '8d45620c1a4348dbb17410da57c60c66'
+  filtre:
+    MESSAGE|contains:
+      - "with class 'manager"
+      - "with class 'greeter"
+  condition: selection and not filtre
+falsepositives:
+  - Toutes mes connexions normales, d'où le niveau « low ».
+level: low

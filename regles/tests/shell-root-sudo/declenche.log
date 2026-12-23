@@ -1,0 +1,7 @@
+{"__REALTIME_TIMESTAMP":"1766253600000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"   alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/bin/bash","_COMM":"sudo","_UID":"1000"}
+{"__REALTIME_TIMESTAMP":"1766253660000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"   alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/zsh","_COMM":"sudo","_UID":"1000"}
+{"__REALTIME_TIMESTAMP":"1766253720000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"   alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/su -","_COMM":"sudo","_UID":"1000"}
+{"__REALTIME_TIMESTAMP":"1766253780000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"   alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/bash -c id","_COMM":"sudo","_UID":"1000"}
+{"__REALTIME_TIMESTAMP":"1766253840000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"   alice : PWD=/home/alice ; USER=root ; ENV=A=b ; COMMAND=/usr/bin/sh","_COMM":"sudo","_UID":"1000"}
+{"__REALTIME_TIMESTAMP":"1766253900000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"   alice : USER=root ; COMMAND=/usr/bin/fish","_COMM":"sudo","_UID":"1000"}
+{"__REALTIME_TIMESTAMP":"1766253960000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"   alice : TTY=pts/0 ; PWD=/tmp/3 incorrect password attempts ; USER=root ; COMMAND=/tmp/../usr/bin/bash","_COMM":"sudo","_UID":"1000"}

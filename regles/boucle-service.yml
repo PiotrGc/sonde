@@ -1,0 +1,25 @@
+title: Service système qui redémarre en boucle
+id: 60c9b3f7-1e58-4a02-9d6b-f3e7a8415c2d
+status: test
+description: |
+  Le même service relancé 5 fois en 10 minutes : il plante au démarrage. 5 est aussi la limite par défaut de
+  systemd (StartLimitBurst), qui abandonne ensuite un service qui plante vite.
+  Ne voit pas les conteneurs : c'est Docker qui les relance, pas systemd.
+references:
+  - https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html
+author: Piotr
+date: 2026-12-23
+tags:
+  - sonde.disponibilite
+correlation:
+  type: event_count
+  rules:
+    - d1f6e084-92ab-4d7c-a350-4b8c7e2f9d16  # redemarrage-service.yml
+  group-by:
+    - UNIT
+  timespan: 10m
+  condition:
+    gte: 5
+falsepositives:
+  - Un service réglé pour se relancer sans arrêt (Restart=always sur une tâche courte).
+level: high

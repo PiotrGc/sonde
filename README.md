@@ -23,14 +23,14 @@ flowchart LR
 | Caddy | traversée de chemin (`../`) | T1190 |
 | journald | échecs de sudo, shell root par sudo | T1548.003 |
 | journald | ouverture de session | T1078 |
-| journald | service qui redémarre en boucle | — (disponibilité) |
+| journald | service qui redémarre en boucle | aucune (disponibilité) |
 
 ## État
 - [x] **V0.0** : le dépôt, `sonde -version`, le format commun des événements et ses tests.
 - [x] **V0.1** : lire le journal d'accès de Caddy, d'un coup ou en le suivant comme `tail -F` (rotation comprise) ; lignes géantes jetées, en-têtes secrets retirés, texte échappé avant affichage.
 - [x] **V0.2** : les règles au format Sigma (un sous-ensemble), taguées ATT&CK, chacune testée sur un journal qui la déclenche et un qui ne la déclenche pas.
 - [x] **V0.3** : la corrélation (rafales de 401 et de 404 par IP), en fenêtre glissante, avec une mémoire bornée et une seule alerte par fenêtre.
-- [ ] V0.4 : lire journald
+- [ ] V0.4 : lire journald (`journalctl` dans un tuyau), seul ou en même temps que Caddy ; règles sudo, sessions et services en boucle. *Code écrit, à valider sur Arch.*
 - [ ] V0.5 : métriques et alertes
 - [ ] V0.6 : le tableau Grafana
 - [ ] V0.7 : le conteneur
@@ -38,7 +38,7 @@ flowchart LR
 - [ ] V1.0 : la vitrine
 
 ## Les règles
-Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https://github.com/SigmaHQ/sigma-specification). Les champs sont ceux du journal de Caddy, en chemin pointé (`request.uri`, `request.headers.User-Agent`, `status`).
+Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https://github.com/SigmaHQ/sigma-specification). Les champs sont ceux du journal lu : pour Caddy, en chemin pointé (`request.uri`, `request.headers.User-Agent`, `status`) ; pour journald, ceux de `journalctl -o json` (`MESSAGE`, `SYSLOG_IDENTIFIER`, `UNIT`).
 
 | Règle | Niveau | ATT&CK |
 |---|---|---|
@@ -48,6 +48,13 @@ Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https:/
 | `rafale-401` : 10 réponses 401 en 1 min pour la même IP | high | T1110.001 |
 | `rafale-404` : 30 réponses 404 en 1 min pour la même IP | medium | T1595.003 |
 | `reponse-401`, `reponse-404` : comptées par les deux rafales, jamais affichées seules | informational | T1110.001, T1595.003 |
+| `echec-sudo` : mots de passe faux, compte absent de sudoers, commande non autorisée | medium | T1548.003 |
+| `shell-root-sudo` : `sudo -i`, `sudo -s`, `sudo su`, `sudo bash` | medium | T1548.003 |
+| `ouverture-session` : écran de connexion, console, SSH | low | T1078 |
+| `boucle-service`, `boucle-service-utilisateur` : 5 relances en 10 min du même service | high | `sonde.disponibilite` |
+| `redemarrage-service` : comptée par les deux boucles, jamais affichée seule | informational | `sonde.disponibilite` |
+
+Une panne n'est pas une attaque : une règle sans technique ATT&CK doit porter le tag `sonde.disponibilite`, sinon elle est refusée.
 
 Chaque règle a ses deux journaux d'exemple dans `regles/tests/<règle>/` : chaque ligne de `declenche.log` doit la déclencher, aucune ligne de `ne-declenche-pas.log`. Pour une rafale, `declenche.log` entier doit donner une seule alerte. Un seul test Go (`internal/regle/exemples_test.go`) les passe tous : une règle sans ses journaux, ou un journal sans sa règle, le fait échouer.
 
@@ -73,6 +80,19 @@ correlation:
 
 **Ce que les rafales ne voient pas :** un attaquant lent (9 essais par minute), ou un attaquant qui change d'IP à chaque essai (facile en IPv6, où une seule machine dispose de tout un bloc d'adresses).
 
+## Lire journald
+sonde ne lance aucune commande : c'est `journalctl` qui lui envoie le journal, par un tuyau.
+```sh
+journalctl -a -f -n 0 -o json | ./sonde -journald - -suivre -regles regles
+```
+- **`-a` est obligatoire** : sans lui, `journalctl` remplace par `null` tout champ de 4 Kio ou plus. Une très longue commande sudo passerait inaperçue.
+- **Si `journalctl` s'arrête, sonde s'arrête aussi, en erreur** : il ne continue pas à moitié aveugle.
+- Sans être dans le groupe `systemd-journal`, `wheel` ou `adm`, `journalctl` ne montre que mes propres messages.
+- **À qui se fier** : n'importe quel compte du PC peut écrire une fausse ligne (`logger -t sudo …`), donc provoquer une fausse alerte. Il ne peut pas effacer une vraie ligne.
+- Une ligne de sudo contient la commande entière, donc un mot de passe tapé en argument. sonde ne l'affiche que sur sa sortie standard.
+
+**Ce que ces règles ne voient pas :** un shell root ouvert depuis un autre programme (`sudo vim`, puis `:!sh`), et un conteneur qui redémarre en boucle (c'est Docker qui le relance, pas systemd).
+
 ## Sécurité
 - Les journaux sont traités comme **hostiles** : taille de ligne limitée, JSON validé, regex RE2 (temps linéaire, pas de ReDoS), texte nettoyé avant d'aller dans une alerte.
 - Journaux montés en lecture seule, jamais de socket Docker ni de conteneur privilégié, aucun port hors de `127.0.0.1` ou du réseau interne.
@@ -86,7 +106,12 @@ correlation:
 ./sonde -caddy exemples/caddy.log -regles regles   # n'affiche que les requêtes qui déclenchent une règle
 ./sonde -caddy regles/tests/rafale-401/declenche.log -regles regles   # 14 essais de mot de passe → une alerte
 ```
-Chaque accès sort sur une ligne (heure, IP, méthode, URI, statut, user-agent), textes entre guillemets et échappés : `"/\x1b[31mrouge"` au lieu d'un terminal qui passe au rouge. Le bilan (lus, invalides, trop longs, ignorés, détections, groupes perdus) sort sur la sortie d'erreur.
+`exemples/journald.log` est son équivalent pour journald : une session, un échec de sudo, un shell root et un service en boucle.
+```sh
+./sonde -journald exemples/journald.log -regles regles   # 4 détections
+./sonde -caddy exemples/caddy.log -journald exemples/journald.log -regles regles   # les deux à la fois
+```
+Chaque accès sort sur une ligne (heure, IP, méthode, URI, statut, user-agent), chaque entrée de journald aussi (heure, programme, unité, message), textes entre guillemets et échappés : `"/\x1b[31mrouge"` au lieu d'un terminal qui passe au rouge. Le bilan (lignes lues, invalides, trop longues, ignorées, puis détections et groupes perdus) sort sur la sortie d'erreur.
 
 ## Développer
 Go n'est pas installé sur l'hôte : tout passe par l'image officielle, épinglée par digest (`scripts/go.sh`).

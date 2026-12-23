@@ -1,0 +1,27 @@
+title: Shell root ouvert par sudo
+id: 8e4b1d93-05c7-4f2a-b6d8-71a9e3c50f24
+status: test
+description: |
+  « sudo -i », « sudo -s », « sudo su » ou « sudo bash » : les commandes tapées ensuite dans ce shell ne sont
+  plus écrites dans le journal. sudo écrit la raison d'un refus avant le premier « CLÉ= » : la regex ne prend
+  donc que les commandes acceptées.
+  Ce qu'elle ne voit pas : un shell lancé depuis un autre programme (vim, less, env), un shell copié sous un
+  autre nom, et un message que sudo coupe en deux parce qu'il est trop long (980 caractères par défaut).
+references:
+  - https://attack.mitre.org/techniques/T1548/003/
+author: Piotr
+date: 2026-12-23
+tags:
+  - attack.privilege-escalation
+  - attack.t1548.003
+logsource:
+  product: journald
+detection:
+  selection:
+    SYSLOG_IDENTIFIER: sudo
+    MESSAGE|re: '^ *\S+ : ([A-Z]+=.* ; )?USER=root ; (.* ; )?COMMAND=\S*/(su|(ba|z|fi|da|k)?sh)( |$)'
+  condition: selection
+falsepositives:
+  - Moi, en administrant le PC.
+  - Un script lancé par « sudo bash script.sh ».
+level: medium

@@ -39,7 +39,7 @@ M=./internal/lecture/
 F=internal/lecture/decoupeur.go
 muter "ligne de Max octets jetée" $F 'if len(d.reste)+len(b) > d.Max {' 'if len(d.reste)+len(b) >= d.Max {' $M
 muter "ligne vide rendue" $F '} else if len(d.reste) > 0 {' '} else if true {' $M
-muter "ligne trop longue pas comptée" $F 'd.Jetees++' 'd.Jetees += 0' $M
+muter "ligne trop longue pas comptée" $F 'd.Jetees.Add(1)' 'd.Jetees.Add(0)' $M
 F=internal/lecture/suivre.go
 muter "rotation ignorée" $F 'if !os.SameFile(ouvert, actuel) {' 'if !os.SameFile(ouvert, ouvert) {' $M
 muter "ancien fichier pas fini à la rotation" $F 'if err := Lire(f, d, rendre); err != nil {' 'if err := error(nil); err != nil {' $M
@@ -104,6 +104,22 @@ muter "règle comptée affichée seule" $F 'regles[i].Comptee = true' 'regles[i]
 muter "seuil sans maximum" $F '|| y.Condition.Gte > maxSeuil:' '|| false:' $M
 F=internal/regle/regle.go
 muter "logsource accepté dans une corrélation" $F '(f.Logsource != logsource{} || f.Detection != nil)' '(f.Detection != nil)' $M
+
+# ---------- V0.4 : journald, plusieurs sources à la fois ----------
+muter "tag sonde inconnu accepté" $F 'tag == tagDisponibilite:' 'strings.HasPrefix(tag, "sonde."):' $M
+M=./internal/journald/
+F=internal/journald/journald.go
+muter "message en octets pas remis en clair" $F 'return string(octets)' 'return liste' $M
+muter "nombres à virgule pris pour des octets" $F 'n != float64(byte(n))' 'false' $M
+muter "champ répété pas remis en clair" $F 'liste[i] = enClair(liste[i])' '_ = enClair(liste[i])' $M
+muter "heure absurde de journald acceptée" $F 'ts <= 0 || ts > tsMax' 'ts <= 0' $M
+muter "message affiché sans échappement" $F '"%s %q %q %q"' '"%s %q %q %s"' $M
+M=.
+F=veille.go
+muter "flux suivi qui se termine sans erreur" $F 'if err == nil && suivre && ctx.Err() == nil {' 'if false {' $M
+muter "règle comptée affichée par la veille" $F 'if !r.Comptee && r.Correspond(e) {' 'if r.Correspond(e) {' $M
+muter "arrêt qui attend l'entrée standard" $F 'case <-ctx.Done():' 'case <-context.Background().Done():' $M
+muter "ligne invalide pas comptée" $F 's.invalides++' 's.invalides += 0' $M
 
 echo "Mutations à revoir : $problemes"
 exit $problemes

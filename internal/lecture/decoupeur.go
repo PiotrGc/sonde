@@ -4,7 +4,10 @@
 // et comptée, elle ne peut ni remplir la mémoire ni arrêter la lecture.
 package lecture
 
-import "bytes"
+import (
+	"bytes"
+	"sync/atomic"
+)
 
 // MaxLigne est la taille maximale d'une ligne gardée : 64 Kio, bien plus qu'une ligne de Caddy normale.
 const MaxLigne = 64 << 10
@@ -12,10 +15,11 @@ const MaxLigne = 64 << 10
 // Decoupeur recolle les lignes coupées entre deux lectures. On lui donne les octets au fil de l'eau
 // (Ajouter), il rend chaque ligne complète, sans son \n. Le zéro n'est pas utilisable : Max doit être fixé.
 //   - Max    : taille maximale d'une ligne, en octets ; au-delà, la ligne entière est jetée.
-//   - Jetees : le nombre de lignes jetées parce que trop longues (lu par l'appelant pour ses compteurs).
+//   - Jetees : le nombre de lignes jetées parce que trop longues (lu par l'appelant pour ses
+//     compteurs, depuis une autre goroutine : d'où l'entier atomique).
 type Decoupeur struct {
 	Max    int
-	Jetees int
+	Jetees atomic.Int64
 
 	reste    []byte // le début de la ligne en cours, en attente de son \n
 	tropLong bool   // la ligne en cours a déjà dépassé Max : on ignore tout jusqu'au prochain \n
@@ -57,7 +61,7 @@ func (d *Decoupeur) garder(b []byte) {
 // terminer rend la ligne en cours (ou la compte comme jetée) et repart sur une ligne vide.
 func (d *Decoupeur) terminer(rendre func([]byte)) {
 	if d.tropLong {
-		d.Jetees++
+		d.Jetees.Add(1)
 	} else if len(d.reste) > 0 {
 		rendre(d.reste)
 	}

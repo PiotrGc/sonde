@@ -1,0 +1,2 @@
+{"__REALTIME_TIMESTAMP":"1766253600000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"systemd","MESSAGE":"Started exemple.service.","_COMM":"systemd","_UID":"0","UNIT":"exemple.service","MESSAGE_ID":"39f53479d3a045ac8e11786248231fbf"}
+{"__REALTIME_TIMESTAMP":"1766253601000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"systemd","MESSAGE":"exemple.service: Main process exited, code=exited, status=1/FAILURE","_COMM":"systemd","_UID":"0","UNIT":"exemple.service"}

@@ -1,6 +1,7 @@
 // Sonde : un mini-SIEM pour le homelab. Il lit les journaux (Caddy, journald), applique des règles au format
-// Sigma et alerte. En V0.3, il lit le journal d'accès de Caddy et affiche chaque requête, ou, avec -regles,
-// seulement celles qui déclenchent une règle, rafales comprises. Les alertes arrivent en V0.5.
+// Sigma et alerte. En V0.4, il lit le journal d'accès de Caddy et le journal système, l'un ou l'autre ou les deux
+// à la fois, et affiche chaque ligne, ou, avec -regles, seulement celles qui déclenchent une règle. Les alertes
+// arrivent en V0.5.
 package main
 
 import (
@@ -10,99 +11,64 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
-	"time"
 
 	"github.com/PiotrGc/sonde/internal/caddy"
-	"github.com/PiotrGc/sonde/internal/lecture"
+	"github.com/PiotrGc/sonde/internal/journald"
 	"github.com/PiotrGc/sonde/internal/regle"
 )
 
 // version est affichée par « sonde -version ». Elle suit les versions du plan (V0.1 → 0.1.0).
-const version = "0.3.0"
+const version = "0.4.0"
 
 func main() {
 	afficherVersion := flag.Bool("version", false, "affiche la version et quitte")
-	cheminCaddy := flag.String("caddy", "", "journal d'accès de Caddy (JSON, une ligne par requête) à lire")
-	suivre := flag.Bool("suivre", false, "avec -caddy : suivre le fichier comme « tail -F » (Ctrl+C pour arrêter)")
-	dossierRegles := flag.String("regles", "", "avec -caddy : dossier de règles Sigma (*.yml) ; n'affiche que les détections")
+	cheminCaddy := flag.String("caddy", "", "journal d'accès de Caddy (JSON, une ligne par requête) à lire ; « - » : l'entrée standard")
+	cheminJournald := flag.String("journald", "", "sortie de « journalctl -a -o json » à lire : un fichier, ou « - » pour l'entrée standard")
+	suivre := flag.Bool("suivre", false, "continuer à lire ce qui arrive, comme « tail -F » (Ctrl+C pour arrêter)")
+	dossierRegles := flag.String("regles", "", "dossier de règles Sigma (*.yml) ; n'affiche que les détections")
 	flag.Parse()
-	switch {
-	case *afficherVersion:
+	if *afficherVersion {
 		fmt.Println("sonde", version)
-	case *cheminCaddy != "":
-		// Les règles sont chargées AVANT de lire : une règle fausse arrête Sonde tout de suite, au lieu de
-		// tourner sans elle sans que personne ne le sache.
-		var regles []*regle.Regle
-		if *dossierRegles != "" {
-			var err error
-			if regles, err = regle.Charger(*dossierRegles); err != nil {
-				fmt.Fprintln(os.Stderr, "sonde : règles :", err)
-				os.Exit(1)
-			}
-			fmt.Fprintf(os.Stderr, "sonde : %d règles chargées\n", len(regles))
+		return
+	}
+
+	v := &veille{entree: os.Stdin, sortie: os.Stdout}
+	if *cheminCaddy != "" {
+		v.sources = append(v.sources, nouvelleSource("caddy", *cheminCaddy, caddy.Decoder, caddy.Resume))
+	}
+	if *cheminJournald != "" {
+		v.sources = append(v.sources, nouvelleSource("journald", *cheminJournald, journald.Decoder, journald.Resume))
+	}
+	switch {
+	case len(v.sources) == 0:
+		quitter(2, errors.New("rien à lire ; essayer -caddy exemples/caddy.log, -journald exemples/journald.log ou -version"))
+	case *cheminCaddy == "-" && *cheminJournald == "-":
+		quitter(2, errors.New("-caddy et -journald ne peuvent pas lire tous les deux l'entrée standard"))
+	}
+
+	// Les règles sont chargées AVANT de lire : une règle fausse arrête Sonde tout de suite, au lieu de
+	// tourner sans elle sans que personne ne le sache.
+	if *dossierRegles != "" {
+		var err error
+		if v.regles, err = regle.Charger(*dossierRegles); err != nil {
+			quitter(1, fmt.Errorf("règles : %w", err))
 		}
-		if err := lireCaddy(*cheminCaddy, *suivre, regles); err != nil {
-			fmt.Fprintln(os.Stderr, "sonde :", err)
-			os.Exit(1)
-		}
-	default:
-		fmt.Fprintln(os.Stderr, "sonde : rien à lire ; essayer -caddy exemples/caddy.log ou -version")
-		os.Exit(2)
+		fmt.Fprintf(os.Stderr, "sonde : %d règles chargées\n", len(v.regles))
+	}
+
+	// Ctrl+C (SIGINT) ou un arrêt de conteneur (SIGTERM) annulent le contexte : lire rend la main proprement.
+	ctx, arreter := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer arreter()
+	err := v.lire(ctx, *suivre)
+	v.bilan(os.Stderr)
+	if err != nil {
+		quitter(1, err)
 	}
 }
 
-// lireCaddy lit le journal de Caddy (d'un coup, ou en le suivant) et affiche sur la sortie standard :
-//   - sans règles : un résumé de chaque accès ;
-//   - avec règles : une ligne par détection (niveau, titre, tags ATT&CK, résumé de l'accès). Pour une rafale,
-//     c'est l'accès qui atteint le seuil. Les règles comptées par une corrélation ne s'affichent pas seules.
-//
-// Le bilan des lignes sort ensuite sur la sortie d'erreur.
-// shortcut: le suivi relit tout le fichier au démarrage ; à revoir en V0.5, quand une détection déclenchera une alerte.
-func lireCaddy(chemin string, suivre bool, regles []*regle.Regle) error {
-	var lues, invalides, ignorees, detections int
-	d := &lecture.Decoupeur{Max: lecture.MaxLigne}
-	rendre := func(ligne []byte) {
-		e, err := caddy.Decoder(ligne)
-		switch {
-		case errors.Is(err, caddy.ErrPasUnAcces):
-			ignorees++ // démarrage de Caddy, erreurs… : pas des accès, pas des lignes cassées non plus
-		case err != nil:
-			invalides++ // jamais le contenu de la ligne dans un message : il vient de l'extérieur
-		case regles == nil:
-			lues++
-			fmt.Println(caddy.Resume(e))
-		default:
-			lues++
-			for _, r := range regles {
-				if !r.Comptee && r.Correspond(e) {
-					detections++
-					fmt.Printf("DÉTECTION %s %q [%s] %s\n", r.Niveau, r.Titre, strings.Join(r.Tags, " "), caddy.Resume(e))
-				}
-			}
-		}
-	}
-
-	var err error
-	if suivre {
-		// Ctrl+C (SIGINT) ou un arrêt de conteneur (SIGTERM) annulent le contexte : Suivre rend la main proprement.
-		ctx, arreter := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer arreter()
-		err = lecture.Suivre(ctx, chemin, true, 500*time.Millisecond, d, rendre)
-	} else {
-		f, errOuvrir := os.Open(chemin)
-		if errOuvrir != nil {
-			return errOuvrir
-		}
-		defer f.Close()
-		err = lecture.Lire(f, d, rendre)
-	}
-	perdus := 0
-	for _, r := range regles {
-		perdus += r.GroupesPerdus()
-	}
-	fmt.Fprintf(os.Stderr, "sonde : accès lus %d, lignes invalides %d, trop longues %d, autres journaux ignorés %d, détections %d, groupes perdus (mémoire pleine) %d\n",
-		lues, invalides, d.Jetees, ignorees, detections, perdus)
-	return err
+// quitter écrit l'erreur et arrête Sonde avec ce code (2 : mauvaises options, 1 : le reste).
+func quitter(code int, err error) {
+	fmt.Fprintln(os.Stderr, "sonde :", err)
+	os.Exit(code)
 }

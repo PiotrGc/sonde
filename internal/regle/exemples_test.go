@@ -13,6 +13,7 @@ import (
 
 	"github.com/PiotrGc/sonde/internal/caddy"
 	"github.com/PiotrGc/sonde/internal/evenement"
+	"github.com/PiotrGc/sonde/internal/journald"
 )
 
 // Les règles du dépôt, vues depuis ce paquet (internal/regle).
@@ -89,7 +90,8 @@ func essayerRafale(t *testing.T, n int) {
 // Une ligne qui ne se décode pas fait échouer le test : un journal d'exemple doit être propre.
 func lireJournal(t *testing.T, source, chemin string) []evenement.Evenement {
 	t.Helper()
-	if source != "caddy" {
+	decoder := map[string]func([]byte) (evenement.Evenement, error){"caddy": caddy.Decoder, "journald": journald.Decoder}[source]
+	if decoder == nil {
 		t.Fatalf("source %q : pas de décodeur dans ce test", source)
 	}
 	f, err := os.Open(chemin)
@@ -101,7 +103,7 @@ func lireJournal(t *testing.T, source, chemin string) []evenement.Evenement {
 	// bufio.Scanner suffit ici : ces journaux sont à nous, courts, et leurs lignes tiennent dans 64 Kio.
 	lignes := bufio.NewScanner(f)
 	for n := 1; lignes.Scan(); n++ {
-		e, err := caddy.Decoder(lignes.Bytes())
+		e, err := decoder(lignes.Bytes())
 		if err != nil {
 			t.Fatalf("%s, ligne %d : %v", chemin, n, err)
 		}

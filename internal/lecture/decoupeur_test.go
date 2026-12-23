@@ -25,8 +25,8 @@ func TestDecoupeurMorceaux(t *testing.T) {
 	if got := strings.Join(lignes, "|"); got != "un|deux|trois|quatre" {
 		t.Fatalf("après Fin : %q", got)
 	}
-	if d.Jetees != 0 {
-		t.Errorf("Jetees = %d, attendu 0", d.Jetees)
+	if d.Jetees.Load() != 0 {
+		t.Errorf("Jetees = %d, attendu 0", d.Jetees.Load())
 	}
 }
 
@@ -42,7 +42,7 @@ func TestDecoupeurTropLong(t *testing.T) {
 	if got := strings.Join(lignes, "|"); got != "12345|ok" {
 		t.Errorf("lignes = %q, attendu 12345|ok", got)
 	}
-	if d.Jetees != 2 {
-		t.Errorf("Jetees = %d, attendu 2", d.Jetees)
+	if d.Jetees.Load() != 2 {
+		t.Errorf("Jetees = %d, attendu 2", d.Jetees.Load())
 	}
 }

@@ -1,0 +1,25 @@
+title: Échec de sudo (mot de passe faux ou droit refusé)
+id: 3c0a7f52-6f1e-4b8d-9a47-2d5e8c1b7f60
+status: test
+description: |
+  sudo a refusé une commande : mots de passe faux, compte absent de sudoers, ou commande non autorisée.
+  Une faute de frappe suivie du bon mot de passe ne se voit pas ici : sudo n'écrit pas ce message dans ce cas.
+  La regex part du début du message : le dossier courant (PWD=), choisi par l'utilisateur, ne peut pas la tromper.
+references:
+  - https://attack.mitre.org/techniques/T1548/003/
+author: Piotr
+date: 2026-12-23
+tags:
+  - attack.privilege-escalation
+  - attack.t1548.003
+logsource:
+  product: journald
+detection:
+  selection:
+    SYSLOG_IDENTIFIER: sudo
+    MESSAGE|re: '^ *\S+ : ([0-9]+ incorrect password attempts?|user NOT in sudoers|user NOT authorized on host|command not allowed) ; '
+  condition: selection
+falsepositives:
+  - Moi, quand je me trompe trois fois ou que j'abandonne avec Ctrl+C.
+  - Une fausse ligne écrite avec « logger -t sudo » (tout compte local peut le faire).
+level: medium

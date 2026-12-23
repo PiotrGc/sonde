@@ -73,6 +73,14 @@ func TestAnalyserRegleValide(t *testing.T) {
 	}
 }
 
+// TestTagDisponibilite : une règle de panne se passe de technique ATT&CK, si elle le dit par son tag.
+func TestTagDisponibilite(t *testing.T) {
+	texte := strings.Replace(valide, "  - attack.reconnaissance\n  - attack.t1595.003", "  - sonde.disponibilite", 1)
+	if _, err := Analyser("essai", []byte(texte)); err != nil {
+		t.Error(err)
+	}
+}
+
 // TestModificateurs : chaque façon de comparer, sur un événement qui passe et un qui ne passe pas.
 // La casse est ignorée partout, sauf pour re (comme le dit la spec Sigma).
 func TestModificateurs(t *testing.T) {
@@ -184,6 +192,7 @@ func TestReglesRefusees(t *testing.T) {
 		"statut inconnu":            remplacer("status: test", "status: fini"),
 		"sans technique ATT&CK":     remplacer("  - attack.t1595.003\n", ""),
 		"tag hors attack":           remplacer("  - attack.t1595.003", "  - attack.t1595.003\n  - cve.2021-44228"),
+		"tag sonde inconnu":        remplacer("  - attack.t1595.003", "  - sonde.autre"),
 		"source inconnue":           remplacer("product: caddy", "product: windows"),
 		"logsource service":         remplacer("product: caddy", "product: caddy\n  service: sshd"),
 		"deux documents":            []byte(valide + "---\n" + valide),

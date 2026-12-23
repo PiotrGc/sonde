@@ -24,7 +24,7 @@ import (
 
 // Regle est une règle chargée et compilée, prête à tester des événements.
 //   - Nom    : le nom du fichier sans extension ; il relie la règle à ses journaux de test (regles/tests/<Nom>/).
-//   - Source : la source d'événements visée (logsource.product), « caddy » pour l'instant.
+//   - Source : la source d'événements visée (logsource.product) : « caddy » ou « journald ».
 //   - Tags   : les tags ATT&CK, tels qu'écrits dans la règle (« attack.t1595.003 »).
 //   - Comptee : une corrélation compte cette règle ; elle ne doit donc pas alerter seule (un 401 isolé n'est
 //     rien, dix en une minute si). C'est ce que dit la spec quand « generate » est absent.
@@ -82,9 +82,13 @@ type logsource struct {
 	Product string `yaml:"product"`
 }
 
-// sourcesConnues : les sources que Sonde sait lire. journald arrivera en V0.4 ; avant, une règle journald
-// ne pourrait jamais se déclencher, donc elle est refusée.
-var sourcesConnues = []string{"caddy"}
+// sourcesConnues : les sources que Sonde sait lire. Une règle sur une autre source ne pourrait jamais se
+// déclencher, donc elle est refusée.
+var sourcesConnues = []string{"caddy", "journald"}
+
+// tagDisponibilite remplace la technique ATT&CK d'une règle qui voit une panne, pas une attaque (un service qui
+// redémarre en boucle). Il faut l'écrire : une technique oubliée reste ainsi une erreur.
+const tagDisponibilite = "sonde.disponibilite"
 
 // Valeurs permises par la spec Sigma pour level et status.
 var (
@@ -150,21 +154,22 @@ func Analyser(nom string, donnees []byte) (*Regle, error) {
 	return r, nil
 }
 
-// verifierTags : seuls les tags ATT&CK sont pris en charge, et il en faut au moins un de technique. C'est
-// une règle du projet (chaque détection dit au SOC quelle technique elle voit), pas de la spec Sigma.
+// verifierTags : seuls les tags ATT&CK et tagDisponibilite sont pris en charge, et il faut au moins une technique
+// ou tagDisponibilite. C'est une règle du projet (chaque détection dit au SOC quelle technique elle voit), pas de
+// la spec Sigma.
 func verifierTags(tags []string) error {
 	technique := false
 	for _, tag := range tags {
 		switch {
-		case reTechnique.MatchString(tag):
+		case reTechnique.MatchString(tag), tag == tagDisponibilite:
 			technique = true
 		case reTactique.MatchString(tag):
 		default:
-			return fmt.Errorf("tag %q : seuls les tags attack.<tactique> et attack.tNNNN[.NNN] sont pris en charge", tag)
+			return fmt.Errorf("tag %q : seuls les tags attack.<tactique>, attack.tNNNN[.NNN] et %s sont pris en charge", tag, tagDisponibilite)
 		}
 	}
 	if !technique {
-		return errors.New("aucun tag de technique ATT&CK (attack.tNNNN)")
+		return errors.New("aucun tag de technique ATT&CK (attack.tNNNN), ni " + tagDisponibilite)
 	}
 	return nil
 }

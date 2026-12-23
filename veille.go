@@ -1,0 +1,142 @@
+// La veille : lire toutes les sources à la fois, passer chaque événement aux règles, afficher les détections.
+// Utilisé par : main.go. Le décodage d'une ligne est dans internal/caddy et internal/journald.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/PiotrGc/sonde/internal/caddy"
+	"github.com/PiotrGc/sonde/internal/evenement"
+	"github.com/PiotrGc/sonde/internal/lecture"
+	"github.com/PiotrGc/sonde/internal/regle"
+)
+
+// source est un journal à lire, et ses compteurs.
+//   - chemin : un fichier, ou « - » pour l'entrée standard.
+//   - lues, invalides, ignorees : protégés par veille.mu.
+type source struct {
+	nom, chemin               string
+	decoder                   func([]byte) (evenement.Evenement, error)
+	resume                    func(evenement.Evenement) string
+	decoupeur                 *lecture.Decoupeur
+	lues, invalides, ignorees int
+}
+
+func nouvelleSource(nom, chemin string, decoder func([]byte) (evenement.Evenement, error), resume func(evenement.Evenement) string) *source {
+	return &source{nom: nom, chemin: chemin, decoder: decoder, resume: resume, decoupeur: &lecture.Decoupeur{Max: lecture.MaxLigne}}
+}
+
+// veille est l'état de Sonde. Chaque source est lue par sa goroutine ; mu laisse passer un seul événement à la fois,
+// parce que les corrélations gardent un compte qui ne supporte pas les accès simultanés.
+type veille struct {
+	entree  io.Reader // ce que désigne le chemin « - »
+	sortie  io.Writer
+	sources []*source
+	regles  []*regle.Regle // nil : afficher tous les événements
+
+	mu         sync.Mutex
+	detections int
+}
+
+// lire lit toutes les sources. Sans suivre, jusqu'à leur fin. Avec suivre, jusqu'à l'annulation de ctx, ou
+// jusqu'à ce qu'UNE source s'arrête : c'est alors une erreur, car Sonde continuerait à moitié aveugle sans que
+// personne ne le voie.
+func (v *veille) lire(ctx context.Context, suivre bool) error {
+	finies := make(chan error, len(v.sources))
+	for _, s := range v.sources {
+		go func() {
+			err := v.lireSource(ctx, s, suivre)
+			if err != nil {
+				err = fmt.Errorf("%s : %w", s.nom, err)
+			}
+			finies <- err
+		}()
+	}
+	var erreurs []error
+	for range v.sources {
+		select {
+		case <-ctx.Done():
+			// Sans attendre les sources : une lecture de l'entrée standard ne s'interrompt pas.
+			return nil
+		case err := <-finies:
+			if suivre {
+				return err
+			}
+			erreurs = append(erreurs, err)
+		}
+	}
+	return errors.Join(erreurs...)
+}
+
+// lireSource lit une source ; voir lire.
+// shortcut: le suivi relit tout le fichier au démarrage ; à revoir en V0.5, quand une détection déclenchera une alerte.
+func (v *veille) lireSource(ctx context.Context, s *source, suivre bool) error {
+	rendre := func(ligne []byte) { v.traiter(s, ligne) }
+	if s.chemin == "-" {
+		err := lecture.Lire(v.entree, s.decoupeur, rendre)
+		if err == nil && suivre && ctx.Err() == nil {
+			err = errors.New("le flux s'est terminé alors qu'il fallait le suivre (la commande qui l'écrit s'est arrêtée ?)")
+		}
+		return err
+	}
+	if suivre {
+		return lecture.Suivre(ctx, s.chemin, true, 500*time.Millisecond, s.decoupeur, rendre)
+	}
+	f, err := os.Open(s.chemin)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return lecture.Lire(f, s.decoupeur, rendre)
+}
+
+// traiter décode une ligne, la compte, et affiche sur la sortie standard :
+//   - sans règles : un résumé de chaque événement ;
+//   - avec règles : une ligne par détection (niveau, titre, tags, résumé). Pour une rafale, c'est l'événement
+//     qui atteint le seuil. Les règles comptées par une corrélation ne s'affichent pas seules.
+func (v *veille) traiter(s *source, ligne []byte) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	e, err := s.decoder(ligne)
+	switch {
+	case errors.Is(err, caddy.ErrPasUnAcces):
+		s.ignorees++ // démarrage de Caddy, erreurs… : pas des accès, pas des lignes cassées non plus
+		return
+	case err != nil:
+		s.invalides++ // jamais le contenu de la ligne dans un message : il vient de l'extérieur
+		return
+	}
+	s.lues++
+	if v.regles == nil {
+		fmt.Fprintln(v.sortie, s.resume(e))
+		return
+	}
+	for _, r := range v.regles {
+		if !r.Comptee && r.Correspond(e) {
+			v.detections++
+			fmt.Fprintf(v.sortie, "DÉTECTION %s %q [%s] %s\n", r.Niveau, r.Titre, strings.Join(r.Tags, " "), s.resume(e))
+		}
+	}
+}
+
+// bilan écrit les compteurs : une ligne par source, puis les détections.
+func (v *veille) bilan(w io.Writer) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	for _, s := range v.sources {
+		fmt.Fprintf(w, "sonde : %s : lignes lues %d, invalides %d, trop longues %d, autres journaux ignorés %d\n",
+			s.nom, s.lues, s.invalides, s.decoupeur.Jetees.Load(), s.ignorees)
+	}
+	perdus := 0
+	for _, r := range v.regles {
+		perdus += r.GroupesPerdus()
+	}
+	fmt.Fprintf(w, "sonde : détections %d, groupes perdus (mémoire pleine) %d\n", v.detections, perdus)
+}

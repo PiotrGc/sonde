@@ -1,0 +1,5 @@
+{"__REALTIME_TIMESTAMP":"1766253600000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"   alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/pacman -Syu","_COMM":"sudo","_UID":"1000"}
+{"__REALTIME_TIMESTAMP":"1766253610000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"   alice : TTY=pts/0 ; PWD=/tmp/x : 3 incorrect password attempts ; USER=root ; COMMAND=/usr/bin/ls","_COMM":"sudo","_UID":"1000"}
+{"__REALTIME_TIMESTAMP":"1766253620000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"pam_unix(sudo:session): session opened for user root(uid=0) by alice(uid=1000)","_COMM":"sudo","_UID":"1000"}
+{"__REALTIME_TIMESTAMP":"1766253630000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"pam_unix(sudo:auth): authentication failure; logname=alice uid=1000 euid=0 tty=/dev/pts/0 ruser=alice rhost=  user=alice","_COMM":"sudo","_UID":"1000"}
+{"__REALTIME_TIMESTAMP":"1766253640000000","_HOSTNAME":"homelab","PRIORITY":"5","SYSLOG_IDENTIFIER":"blog","MESSAGE":"alice : 3 incorrect password attempts ; test","_COMM":"blog","_UID":"1000"}

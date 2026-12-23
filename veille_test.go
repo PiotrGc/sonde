@@ -1,0 +1,112 @@
+// Tests de la veille : plusieurs sources à la fois, et l'arrêt (fin du flux, Ctrl+C).
+package main
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/PiotrGc/sonde/internal/caddy"
+	"github.com/PiotrGc/sonde/internal/journald"
+	"github.com/PiotrGc/sonde/internal/regle"
+)
+
+// nouvelleVeille prépare une veille sur ces deux chemins (« » : pas cette source), avec les règles du dépôt.
+func nouvelleVeille(t *testing.T, cheminCaddy, cheminJournald string, entree io.Reader) (*veille, *bytes.Buffer) {
+	t.Helper()
+	regles, err := regle.Charger("regles")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sortie bytes.Buffer
+	v := &veille{entree: entree, sortie: &sortie, regles: regles}
+	if cheminCaddy != "" {
+		v.sources = append(v.sources, nouvelleSource("caddy", cheminCaddy, caddy.Decoder, caddy.Resume))
+	}
+	if cheminJournald != "" {
+		v.sources = append(v.sources, nouvelleSource("journald", cheminJournald, journald.Decoder, journald.Resume))
+	}
+	return v, &sortie
+}
+
+// TestDeuxSources : les deux journaux d'exemple, lus en même temps, donnent chacun leurs détections et leur bilan.
+func TestDeuxSources(t *testing.T) {
+	f, err := os.Open("exemples/journald.log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	v, sortie := nouvelleVeille(t, "exemples/caddy.log", "-", f)
+	if err := v.lire(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	for _, titre := range []string{"Traversée de chemin", "Ouverture de session", "Échec de sudo", "Shell root", "Service système qui redémarre"} {
+		if n := strings.Count(sortie.String(), titre); n != 1 {
+			t.Errorf("%q : %d détections, attendu 1\n%s", titre, n, sortie)
+		}
+	}
+	if strings.Contains(sortie.String(), "Service redémarré par systemd") {
+		t.Error("règle comptée par une corrélation affichée seule")
+	}
+	if strings.Contains(sortie.String(), "\x1b") {
+		t.Error("séquence d'échappement du terminal affichée telle quelle")
+	}
+	var bilan bytes.Buffer
+	v.bilan(&bilan)
+	if want := "journald : lignes lues 12, invalides 1, trop longues 0"; !strings.Contains(bilan.String(), want) {
+		t.Errorf("bilan sans %q :\n%s", want, &bilan)
+	}
+}
+
+// TestFluxTermine : la fin de l'entrée standard est normale en lecture simple, une erreur quand on la suit, même
+// si l'autre source va bien. Sinon, journalctl tué laisserait Sonde tourner sans rien voir.
+func TestFluxTermine(t *testing.T) {
+	v, _ := nouvelleVeille(t, "", "-", strings.NewReader(""))
+	if err := v.lire(context.Background(), false); err != nil {
+		t.Errorf("lecture simple : %v", err)
+	}
+	chemin := filepath.Join(t.TempDir(), "acces.log")
+	if err := os.WriteFile(chemin, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, arreter := context.WithTimeout(context.Background(), 10*time.Second)
+	defer arreter()
+	v, _ = nouvelleVeille(t, chemin, "-", strings.NewReader(""))
+	if err := v.lire(ctx, true); err == nil || !strings.HasPrefix(err.Error(), "journald : ") {
+		t.Errorf("flux suivi puis terminé : erreur = %v", err)
+	}
+}
+
+// TestArret : Ctrl+C rend la main sans erreur, même si l'entrée standard n'envoie rien (lecture bloquée).
+func TestArret(t *testing.T) {
+	bloquee, ecrivain := io.Pipe()
+	defer ecrivain.Close()
+	v, _ := nouvelleVeille(t, "", "-", bloquee)
+	ctx, arreter := context.WithCancel(context.Background())
+	fini := make(chan error, 1)
+	go func() { fini <- v.lire(ctx, true) }()
+	arreter()
+	select {
+	case err := <-fini:
+		if err != nil {
+			t.Error(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("lire ne rend pas la main")
+	}
+}
+
+// TestSourceIllisible : une source absente est une erreur, dans les deux façons de lire.
+func TestSourceIllisible(t *testing.T) {
+	for _, suivre := range []bool{false, true} {
+		v, _ := nouvelleVeille(t, filepath.Join(t.TempDir(), "absent"), "", nil)
+		if err := v.lire(context.Background(), suivre); err == nil {
+			t.Errorf("suivre=%v : pas d'erreur", suivre)
+		}
+	}
+}
