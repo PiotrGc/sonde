@@ -24,7 +24,7 @@ func nouvelleVeille(t *testing.T, cheminCaddy, cheminJournald string, entree io.
 		t.Fatal(err)
 	}
 	var sortie bytes.Buffer
-	v := &veille{entree: entree, sortie: &sortie, regles: regles}
+	v := &veille{entree: entree, sortie: &sortie, regles: regles, detections: map[string]int{}}
 	if cheminCaddy != "" {
 		v.sources = append(v.sources, nouvelleSource("caddy", cheminCaddy, caddy.Decoder, caddy.Resume))
 	}
@@ -50,7 +50,7 @@ func TestDeuxSources(t *testing.T) {
 			t.Errorf("%q : %d détections, attendu 1\n%s", titre, n, sortie)
 		}
 	}
-	if strings.Contains(sortie.String(), "Service redémarré par systemd") {
+	if strings.Contains(sortie.String(), "redémarré par systemd") {
 		t.Error("règle comptée par une corrélation affichée seule")
 	}
 	if strings.Contains(sortie.String(), "\x1b") {

@@ -1,0 +1,62 @@
+# Tests des alertes : promtool rejoue ces séries et compare les alertes obtenues.
+# Lancer depuis ce dossier : promtool test rules alertes_test.yml
+# « 0x8 3 3x30 » : 0 pendant 9 mesures, puis 3 jusqu'à la fin (une mesure toutes les 15 s).
+rule_files: [alertes.yml]
+evaluation_interval: 15s
+tests:
+  - name: la première détection alerte, puis l'alerte s'éteint ; low et une règle muette n'alertent jamais
+    interval: 15s
+    input_series:
+      - series: 'sonde_detections_total{regle="rafale-401",niveau="high",technique="T1110.001"}'
+        values: "0x8 1x40"
+      - series: 'sonde_detections_total{regle="boucle-service",niveau="high",technique=""}'
+        values: "0x8 1x40"
+      - series: 'sonde_detections_total{regle="ouverture-session",niveau="low",technique="T1078"}'
+        values: "0x8 5x40"
+      - series: 'sonde_detections_total{regle="echec-sudo",niveau="medium",technique="T1548.003"}'
+        values: "7x50"
+    alert_rule_test:
+      - alertname: SondeDetection
+        eval_time: 1m
+        exp_alerts: []
+      - alertname: SondeDetection
+        eval_time: 3m
+        exp_alerts:
+          - exp_labels: {regle: rafale-401, niveau: high, technique: T1110.001}
+            exp_annotations:
+              titre: "Sonde : rafale-401"
+              description: "Règle rafale-401 (high, T1110.001) déclenchée dans les 5 dernières minutes. Le détail (IP, message) est dans la sortie de sonde."
+          - exp_labels: {regle: boucle-service, niveau: high}
+            exp_annotations:
+              titre: "Sonde : boucle-service"
+              description: "Règle boucle-service (high) déclenchée dans les 5 dernières minutes. Le détail (IP, message) est dans la sortie de sonde."
+      - alertname: SondeDetection
+        eval_time: 10m
+        exp_alerts: []
+
+  - name: lignes jetées et groupes perdus
+    interval: 15s
+    input_series:
+      - series: 'sonde_lignes_total{source="caddy",resultat="trop_longue"}'
+        values: "0x8 2x40"
+      - series: 'sonde_lignes_total{source="journald",resultat="lue"}'
+        values: "0+10x50"
+      - series: 'sonde_lignes_total{source="journald",resultat="invalide"}'
+        values: "0x50"
+      - series: 'sonde_groupes_perdus_total'
+        values: "0x8 4x40"
+    alert_rule_test:
+      - alertname: SondeLignesPerdues
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: {source: caddy}
+            exp_annotations:
+              titre: "Sonde : lignes de caddy jetées"
+              description: "Des lignes de caddy n'ont pas été analysées (invalides, ou plus de 64 Kio) dans les 15 dernières minutes."
+      - alertname: SondeGroupesPerdus
+        eval_time: 5m
+        exp_alerts:
+          - exp_labels: {}
+            exp_annotations:
+              titre: "Sonde : trop d'IP à suivre"
+              description: "Sonde a oublié des IP encore actives, faute de place : des rafales ont pu passer inaperçues."

@@ -31,7 +31,7 @@ flowchart LR
 - [x] **V0.2** : les règles au format Sigma (un sous-ensemble), taguées ATT&CK, chacune testée sur un journal qui la déclenche et un qui ne la déclenche pas.
 - [x] **V0.3** : la corrélation (rafales de 401 et de 404 par IP), en fenêtre glissante, avec une mémoire bornée et une seule alerte par fenêtre.
 - [ ] V0.4 : lire journald (`journalctl` dans un tuyau), seul ou en même temps que Caddy ; règles sudo, sessions et services en boucle. *Code écrit, à valider sur Arch.*
-- [ ] V0.5 : métriques et alertes
+- [ ] V0.5 : la page `/metrics` pour Prometheus, et les alertes (`prometheus/alertes.yml`). *Code écrit, à valider sur Arch.*
 - [ ] V0.6 : le tableau Grafana
 - [ ] V0.7 : le conteneur
 - [ ] V0.8 : dans le homelab
@@ -52,7 +52,7 @@ Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https:/
 | `shell-root-sudo` : `sudo -i`, `sudo -s`, `sudo su`, `sudo bash` | medium | T1548.003 |
 | `ouverture-session` : écran de connexion, console, SSH | low | T1078 |
 | `boucle-service`, `boucle-service-utilisateur` : 5 relances en 10 min du même service | high | `sonde.disponibilite` |
-| `redemarrage-service` : comptée par les deux boucles, jamais affichée seule | informational | `sonde.disponibilite` |
+| `redemarrage-service`, `redemarrage-service-utilisateur` : comptées par les deux boucles, jamais affichées seules | informational | `sonde.disponibilite` |
 
 Une panne n'est pas une attaque : une règle sans technique ATT&CK doit porter le tag `sonde.disponibilite`, sinon elle est refusée.
 
@@ -83,15 +83,35 @@ correlation:
 ## Lire journald
 sonde ne lance aucune commande : c'est `journalctl` qui lui envoie le journal, par un tuyau.
 ```sh
-journalctl -a -f -n 0 -o json | ./sonde -journald - -suivre -regles regles
+journalctl -a -f -n 0 -o json --output-fields=MESSAGE,MESSAGE_ID,SYSLOG_IDENTIFIER,UNIT,USER_UNIT,_SYSTEMD_UNIT,_PID,_UID | ./sonde -journald - -suivre -regles regles
 ```
 - **`-a` est obligatoire** : sans lui, `journalctl` remplace par `null` tout champ de 4 Kio ou plus. Une très longue commande sudo passerait inaperçue.
+- **`--output-fields` ne garde que les champs lus par les règles.** Sans lui, une commande aux arguments énormes ferait dépasser 64 Kio à la ligne, qui serait jetée (sonde le compte, et alerte). Une règle qui lit un autre champ doit l'ajouter ici.
 - **Si `journalctl` s'arrête, sonde s'arrête aussi, en erreur** : il ne continue pas à moitié aveugle.
 - Sans être dans le groupe `systemd-journal`, `wheel` ou `adm`, `journalctl` ne montre que mes propres messages.
-- **À qui se fier** : n'importe quel compte du PC peut écrire une fausse ligne (`logger -t sudo …`), donc provoquer une fausse alerte. Il ne peut pas effacer une vraie ligne.
+- **À qui se fier** : n'importe quel compte du PC peut écrire une fausse ligne (`logger -t sudo …`), donc provoquer une fausse alerte. Pour les services en boucle, sonde vérifie que la ligne vient bien de systemd (`_PID=1`, écrit par journald) : de faux redémarrages feraient sinon taire la vraie alerte.
 - Une ligne de sudo contient la commande entière, donc un mot de passe tapé en argument. sonde ne l'affiche que sur sa sortie standard.
 
 **Ce que ces règles ne voient pas :** un shell root ouvert depuis un autre programme (`sudo vim`, puis `:!sh`), et un conteneur qui redémarre en boucle (c'est Docker qui le relance, pas systemd).
+
+## Métriques et alertes
+```sh
+journalctl -a -f -n 0 -o json --output-fields=MESSAGE,MESSAGE_ID,SYSLOG_IDENTIFIER,UNIT,USER_UNIT,_SYSTEMD_UNIT,_PID,_UID | ./sonde -journald - -suivre -regles regles -metriques 127.0.0.1:9102
+curl http://127.0.0.1:9102/metrics
+```
+| Métrique | Ce qu'elle compte |
+|---|---|
+| `sonde_detections_total{regle,niveau,technique}` | les détections de chaque règle, à 0 dès le départ |
+| `sonde_lignes_total{source,resultat}` | les lignes `lue`, `invalide`, `trop_longue` ou `ignoree` |
+| `sonde_derniere_ligne_timestamp_seconds{source}` | l'heure du dernier événement lu |
+| `sonde_groupes_perdus_total` | les IP oubliées faute de place |
+| `sonde_info{version}` | la version |
+
+- **Aucune donnée des journaux dans les étiquettes** : ni IP, ni URI, ni compte. L'alerte donne la règle ; l'IP se lit dans la sortie de sonde.
+- **Une adresse locale ou privée seulement** : la page n'a pas de mot de passe, donc `:9102` et `0.0.0.0:9102` sont refusés.
+- **Seulement le neuf** : avec `-metriques`, sonde part de la fin du fichier. Un redémarrage ne renvoie pas les vieilles alertes, mais ce qui est écrit pendant l'arrêt n'est pas vu.
+
+`prometheus/alertes.yml` contient trois alertes : `SondeDetection` (une règle `medium` ou plus), `SondeLignesPerdues` et `SondeGroupesPerdus`. Elles sont testées par `promtool test rules` (`prometheus/alertes_test.yml`). Elles seront branchées sur le homelab en V0.8.
 
 ## Sécurité
 - Les journaux sont traités comme **hostiles** : taille de ligne limitée, JSON validé, regex RE2 (temps linéaire, pas de ReDoS), texte nettoyé avant d'aller dans une alerte.

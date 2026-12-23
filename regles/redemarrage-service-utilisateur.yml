@@ -5,7 +5,8 @@ description: |
   systemd relance un service qui s'est arrêté tout seul (Restart=), repéré par son MESSAGE_ID. Isolé, ce n'est
   rien ; il sert de brique à boucle-service-utilisateur, et ne s'affiche pas seul.
   Le systemd de chaque compte tourne avec ses droits : un compte peut inventer ces lignes, mais seulement pour
-  lui-même (boucle-service-utilisateur compte par _UID, que journald garantit).
+  lui-même (boucle-service-utilisateur compte par _UID, que journald garantit). Limite : en inventant plus de
+  10 000 services, il chasserait ceux des autres comptes de la mémoire ; l'alerte SondeGroupesPerdus le signale.
 references:
   - https://github.com/systemd/systemd/blob/main/src/systemd/sd-messages.h
 author: Piotr

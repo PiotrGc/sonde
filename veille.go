@@ -20,13 +20,15 @@ import (
 
 // source est un journal à lire, et ses compteurs.
 //   - chemin : un fichier, ou « - » pour l'entrée standard.
-//   - lues, invalides, ignorees : protégés par veille.mu.
+//   - derniere : l'heure du dernier événement lu.
+//   - lues, invalides, ignorees et derniere : protégés par veille.mu.
 type source struct {
 	nom, chemin               string
 	decoder                   func([]byte) (evenement.Evenement, error)
 	resume                    func(evenement.Evenement) string
 	decoupeur                 *lecture.Decoupeur
 	lues, invalides, ignorees int
+	derniere                  time.Time
 }
 
 func nouvelleSource(nom, chemin string, decoder func([]byte) (evenement.Evenement, error), resume func(evenement.Evenement) string) *source {
@@ -40,9 +42,12 @@ type veille struct {
 	sortie  io.Writer
 	sources []*source
 	regles  []*regle.Regle // nil : afficher tous les événements
+	// seulementNeuf : avec suivre, partir de la fin des fichiers. Quand une détection déclenche une alerte, relire
+	// le fichier à chaque démarrage renverrait toutes les vieilles.
+	seulementNeuf bool
 
 	mu         sync.Mutex
-	detections int
+	detections map[string]int // par Nom de règle
 }
 
 // lire lit toutes les sources. Sans suivre, jusqu'à leur fin. Avec suivre, jusqu'à l'annulation de ctx, ou
@@ -76,7 +81,7 @@ func (v *veille) lire(ctx context.Context, suivre bool) error {
 }
 
 // lireSource lit une source ; voir lire.
-// shortcut: le suivi relit tout le fichier au démarrage ; à revoir en V0.5, quand une détection déclenchera une alerte.
+// shortcut: avec seulementNeuf, ce qui est écrit pendant que Sonde est arrêté n'est jamais lu ; à revoir (garder la position dans un fichier) si Sonde s'arrête souvent.
 func (v *veille) lireSource(ctx context.Context, s *source, suivre bool) error {
 	rendre := func(ligne []byte) { v.traiter(s, ligne) }
 	if s.chemin == "-" {
@@ -87,7 +92,7 @@ func (v *veille) lireSource(ctx context.Context, s *source, suivre bool) error {
 		return err
 	}
 	if suivre {
-		return lecture.Suivre(ctx, s.chemin, true, 500*time.Millisecond, s.decoupeur, rendre)
+		return lecture.Suivre(ctx, s.chemin, !v.seulementNeuf, 500*time.Millisecond, s.decoupeur, rendre)
 	}
 	f, err := os.Open(s.chemin)
 	if err != nil {
@@ -114,13 +119,14 @@ func (v *veille) traiter(s *source, ligne []byte) {
 		return
 	}
 	s.lues++
+	s.derniere = e.Heure
 	if v.regles == nil {
 		fmt.Fprintln(v.sortie, s.resume(e))
 		return
 	}
 	for _, r := range v.regles {
 		if !r.Comptee && r.Correspond(e) {
-			v.detections++
+			v.detections[r.Nom]++
 			fmt.Fprintf(v.sortie, "DÉTECTION %s %q [%s] %s\n", r.Niveau, r.Titre, strings.Join(r.Tags, " "), s.resume(e))
 		}
 	}
@@ -134,9 +140,10 @@ func (v *veille) bilan(w io.Writer) {
 		fmt.Fprintf(w, "sonde : %s : lignes lues %d, invalides %d, trop longues %d, autres journaux ignorés %d\n",
 			s.nom, s.lues, s.invalides, s.decoupeur.Jetees.Load(), s.ignorees)
 	}
-	perdus := 0
+	detections, perdus := 0, 0
 	for _, r := range v.regles {
+		detections += v.detections[r.Nom]
 		perdus += r.GroupesPerdus()
 	}
-	fmt.Fprintf(w, "sonde : détections %d, groupes perdus (mémoire pleine) %d\n", v.detections, perdus)
+	fmt.Fprintf(w, "sonde : détections %d, groupes perdus (mémoire pleine) %d\n", detections, perdus)
 }

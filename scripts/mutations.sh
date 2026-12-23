@@ -121,5 +121,16 @@ muter "règle comptée affichée par la veille" $F 'if !r.Comptee && r.Correspon
 muter "arrêt qui attend l'entrée standard" $F 'case <-ctx.Done():' 'case <-context.Background().Done():' $M
 muter "ligne invalide pas comptée" $F 's.invalides++' 's.invalides += 0' $M
 
+# ---------- V0.5 : métriques et alertes ----------
+muter "ancien contenu relu avec les métriques" $F '!v.seulementNeuf' 'true' $M
+muter "heure de la dernière ligne pas gardée" $F 's.derniere = e.Heure' '_ = e.Heure' $M
+F=metriques.go
+muter "écoute partout acceptée" $F 'ip == nil || !ip.IsLoopback() && !ip.IsPrivate()' 'ip == nil && hote != ""' $M
+muter "règle comptée exposée" $F 'if r.Comptee {' 'if false {' $M
+muter "heure donnée avant toute ligne" $F 'if !s.derniere.IsZero() {' 'if true {' $M
+muter "toutes les méthodes acceptées" $F '"GET /metrics"' '"/metrics"' $M
+F=prometheus/alertes.yml
+muter "alerte sur une métrique qui n'existe pas" $F 'increase(sonde_groupes_perdus_total[15m])' 'increase(sonde_groupes_total[15m])' $M
+
 echo "Mutations à revoir : $problemes"
 exit $problemes
