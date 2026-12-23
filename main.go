@@ -20,7 +20,7 @@ import (
 )
 
 // version est affichée par « sonde -version ». Elle suit les versions du plan (V0.1 → 0.1.0).
-const version = "0.5.0"
+const version = "0.6.0"
 
 func main() {
 	afficherVersion := flag.Bool("version", false, "affiche la version et quitte")

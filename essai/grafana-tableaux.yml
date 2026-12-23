@@ -1,0 +1,7 @@
+# Grafana charge au démarrage les tableaux de bord de ce dossier (grafana/ du dépôt).
+apiVersion: 1
+providers:
+  - name: sonde
+    type: file
+    options:
+      path: /etc/grafana/dashboards

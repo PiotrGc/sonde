@@ -1,5 +1,5 @@
 // Tests de la page /metrics : son contenu, ce qu'elle ne doit pas dévoiler, et l'accord avec les fichiers de
-// Prometheus, qui interrogent ces métriques par leur nom.
+// Prometheus et de Grafana, qui interrogent ces métriques par leur nom.
 package main
 
 import (
@@ -119,11 +119,11 @@ func TestSeulementNeuf(t *testing.T) {
 	}
 }
 
-// TestFichiersPrometheus : chaque métrique nommée dans les fichiers de Prometheus existe vraiment dans la page. Une
+// TestFichiersPrometheus : chaque métrique nommée dans les alertes et le tableau de bord existe vraiment dans la page. Une
 // alerte sur un nom mal écrit ne se déclencherait jamais, sans aucune erreur.
 func TestFichiersPrometheus(t *testing.T) {
 	p := page(t)
-	for _, fichier := range []string{"prometheus/alertes.yml"} {
+	for _, fichier := range []string{"prometheus/alertes.yml", "grafana/sonde.json"} {
 		texte, err := os.ReadFile(fichier)
 		if err != nil {
 			t.Fatal(err)

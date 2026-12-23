@@ -32,7 +32,7 @@ flowchart LR
 - [x] **V0.3** : la corrélation (rafales de 401 et de 404 par IP), en fenêtre glissante, avec une mémoire bornée et une seule alerte par fenêtre.
 - [ ] V0.4 : lire journald (`journalctl` dans un tuyau), seul ou en même temps que Caddy ; règles sudo, sessions et services en boucle. *Code écrit, à valider sur Arch.*
 - [ ] V0.5 : la page `/metrics` pour Prometheus, et les alertes (`prometheus/alertes.yml`). *Code écrit, à valider sur Arch.*
-- [ ] V0.6 : le tableau Grafana
+- [ ] V0.6 : le tableau Grafana (`grafana/sonde.json`) et un banc d'essai local (`essai/`). *Code écrit, à valider sur Arch.*
 - [ ] V0.7 : le conteneur
 - [ ] V0.8 : dans le homelab
 - [ ] V1.0 : la vitrine
@@ -112,6 +112,16 @@ curl http://127.0.0.1:9102/metrics
 - **Seulement le neuf** : avec `-metriques`, sonde part de la fin du fichier. Un redémarrage ne renvoie pas les vieilles alertes, mais ce qui est écrit pendant l'arrêt n'est pas vu.
 
 `prometheus/alertes.yml` contient trois alertes : `SondeDetection` (une règle `medium` ou plus), `SondeLignesPerdues` et `SondeGroupesPerdus`. Elles sont testées par `promtool test rules` (`prometheus/alertes_test.yml`). Elles seront branchées sur le homelab en V0.8.
+
+## Le tableau Grafana
+`grafana/sonde.json` montre si sonde tourne, les détections par règle et par technique ATT&CK, le débit de chaque journal, et ce qui n'a pas pu être analysé. Il ira dans le homelab en V0.8.
+
+Pour le voir sans toucher au homelab, le vérificateur lance un Prometheus et un Grafana jetables, puis leur envoie une fausse attaque :
+```sh
+bash scripts/verifier-v0.6.sh                       # vérifie la V0.4, la V0.5 et la V0.6 (0 échec attendu)
+# le tableau : http://127.0.0.1:3090/d/sonde     les alertes : http://127.0.0.1:9190/alerts
+docker compose -f essai/compose.yaml down -v        # tout arrêter
+```
 
 ## Sécurité
 - Les journaux sont traités comme **hostiles** : taille de ligne limitée, JSON validé, regex RE2 (temps linéaire, pas de ReDoS), texte nettoyé avant d'aller dans une alerte.

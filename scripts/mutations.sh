@@ -132,5 +132,8 @@ muter "toutes les méthodes acceptées" $F '"GET /metrics"' '"/metrics"' $M
 F=prometheus/alertes.yml
 muter "alerte sur une métrique qui n'existe pas" $F 'increase(sonde_groupes_perdus_total[15m])' 'increase(sonde_groupes_total[15m])' $M
 
+# ---------- V0.6 : le tableau Grafana ----------
+muter "panneau sur une métrique qui n'existe pas" grafana/sonde.json 'time() - sonde_derniere_ligne_timestamp_seconds' 'time() - sonde_derniere_ligne_seconds' $M
+
 echo "Mutations à revoir : $problemes"
 exit $problemes

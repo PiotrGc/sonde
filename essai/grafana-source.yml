@@ -1,0 +1,9 @@
+# La source de données du banc d'essai, avec le même uid que dans le homelab : le tableau la trouve par cet uid.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true

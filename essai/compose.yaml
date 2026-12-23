@@ -1,0 +1,51 @@
+# Banc d'essai local : Sonde, un Prometheus et un Grafana jetables, pour voir les alertes et le tableau SANS toucher
+# au homelab. Lancé par scripts/verifier-v0.6.sh, qui construit d'abord ./sonde et écrit dans essai/journaux/.
+# Tout arrêter et tout effacer :  docker compose -f essai/compose.yaml down -v
+name: sonde-essai
+
+services:
+  # Le binaire est statique : il tourne dans n'importe quelle image. Celle de Prometheus est déjà là ; la vraie image
+  # de Sonde arrive en V0.7.
+  sonde:
+    image: &prometheus prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    entrypoint: ["/sonde", "-caddy", "/journaux/acces.log", "-suivre", "-regles", "/regles", "-metriques", "10.213.90.2:9102"]
+    volumes:
+      - "../sonde:/sonde:ro"
+      - "../regles:/regles:ro"
+      - "./journaux:/journaux:ro"
+    networks:
+      essai:
+        ipv4_address: 10.213.90.2
+
+  prometheus:
+    image: *prometheus
+    volumes:
+      - "./prometheus.yml:/etc/prometheus/prometheus.yml:ro"
+      - "../prometheus/alertes.yml:/etc/prometheus/alertes.yml:ro"
+    ports: ["127.0.0.1:9190:9090"]
+    networks: [essai]
+
+  grafana:
+    image: grafana/grafana:13.3.3@sha256:0446304a3080a17bd1a795e37471547791d04ca3a72f40279013202e04a61e64
+    environment:
+      # Lecture seule sans mot de passe : un Grafana jetable, sur 127.0.0.1, qui ne montre que des journaux fictifs.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - "./grafana-source.yml:/etc/grafana/provisioning/datasources/source.yml:ro"
+      - "./grafana-tableaux.yml:/etc/grafana/provisioning/dashboards/tableaux.yml:ro"
+      - "../grafana:/etc/grafana/dashboards:ro"
+    ports: ["127.0.0.1:3090:3000"]
+    networks: [essai]
+
+networks:
+  essai:
+    ipam:
+      config:
+        - subnet: 10.213.90.0/24
+          ip_range: 10.213.90.128/25

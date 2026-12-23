@@ -6,3 +6,5 @@
 !regles/tests/**/*.log
 .env
 *.jeton
+# Les journaux fictifs du banc d'essai (scripts/verifier-v0.6.sh).
+/essai/journaux/
