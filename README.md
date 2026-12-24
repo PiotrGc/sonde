@@ -16,7 +16,21 @@ flowchart LR
     prom --> grafana["Grafana"]
 ```
 
-## Ce que sonde va détecter
+![Le tableau Grafana de sonde pendant une fausse attaque](docs/tableau.png)
+
+La capture montre une fausse attaque, sur le banc d'essai du dépôt. Sur le téléphone, la même attaque donne :
+> **Sonde : rafale-401**
+> Règle rafale-401 (high, T1110.001) déclenchée dans les 5 dernières minutes. Le détail (IP, message) est dans la sortie de sonde.
+
+Et pour chaque règle, une [fiche de réponse](docs/fiches-de-reponse.md) dit quoi vérifier et quoi faire.
+
+## Ce que j'ai appris
+- **Écrire une détection, c'est surtout choisir ce qui ne doit pas alerter.** Chaque règle a un journal qui la déclenche et un qui ne la déclenche pas, et la CI refuse une règle sans les deux.
+- **Se méfier de ce qu'on lit.** L'URL, le user-agent et même une ligne « sudo » du journal peuvent être écrits par un attaquant : taille bornée, regex en temps linéaire, texte échappé, et des champs que seul journald peut écrire pour les comptages.
+- **Une surveillance muette est pire que pas de surveillance.** Si un journal ne lui arrive plus, sonde le dit par une alerte à part.
+- **Lire le journal système depuis un conteneur sans droits**, avec un tube nommé au lieu d'un accès à `/var/log`.
+
+## Ce que sonde détecte
 | Source | Comportement | ATT&CK |
 |---|---|---|
 | Caddy | chemins sensibles (`/.env`, `/wp-admin`…), rafale de 404 | T1595.003 |
@@ -36,8 +50,8 @@ flowchart LR
 - [x] **V0.5** : la page `/metrics` pour Prometheus, et les alertes (`prometheus/alertes.yml`).
 - [x] **V0.6** : le tableau Grafana (`grafana/sonde.json`) et un banc d'essai local (`essai/`).
 - [x] **V0.7** : l'image Docker (`scratch`, nobody, lecture seule, 10 Mo), la CI, la lecture d'un tube nommé pour journald et l'alerte « Sonde ne voit plus »
-- [ ] V0.8 : dans le homelab
-- [ ] V1.0 : la vitrine
+- [x] **V0.8** : dans le [homelab](https://github.com/PiotrGc/homelab) (V1.17) : une fausse attaque à travers Caddy fait sonner le téléphone, de bout en bout
+- [x] **V1.0** : la vitrine : les fiches de réponse, ce README
 
 ## Les règles
 Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https://github.com/SigmaHQ/sigma-specification). Les champs sont ceux du journal lu : pour Caddy, en chemin pointé (`request.uri`, `request.headers.User-Agent`, `status`) ; pour journald, ceux de `journalctl -o json` (`MESSAGE`, `SYSLOG_IDENTIFIER`, `UNIT`).
@@ -59,6 +73,12 @@ Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https:/
 Une panne n'est pas une attaque : une règle sans technique ATT&CK doit porter le tag `sonde.disponibilite`, sinon elle est refusée.
 
 Chaque règle a ses deux journaux d'exemple dans `regles/tests/<règle>/` : chaque ligne de `declenche.log` doit la déclencher, aucune ligne de `ne-declenche-pas.log`. Pour une rafale, `declenche.log` entier doit donner une seule alerte. Un seul test Go (`internal/regle/exemples_test.go`) les passe tous : une règle sans ses journaux, ou un journal sans sa règle, le fait échouer.
+
+### Écrire une règle
+1. Un fichier `regles/<nom>.yml`, avec un `id` neuf (`uuidgen`), un niveau et un tag `attack.tXXXX`.
+2. `regles/tests/<nom>/declenche.log` : des lignes de journal qui doivent la déclencher. `ne-declenche-pas.log` : des lignes proches, mais normales. Données fictives seulement (IP de la RFC 5737).
+3. Une fiche dans `docs/fiches-de-reponse.md`.
+4. `bash scripts/go.sh go test ./...` : il manque un des trois, ou la règle se trompe, le test échoue et dit pourquoi.
 
 **Le sous-ensemble de Sigma pris en charge :** sélections `champ: valeur` ou `champ: [liste]` (une valeur suffit), plusieurs champs dans une sélection (tous doivent correspondre) ; modificateurs `contains`, `startswith`, `endswith`, `re` (regex RE2) et `all` ; conditions avec `and`, `or`, `not`, parenthèses, `1 of sel_*` et `all of sel_*`. Les textes se comparent sans tenir compte de la casse, sauf `re`, comme le dit la spec. **Tout le reste est refusé au chargement** (jokers `*` et `?`, listes de mots-clés, `them`, agrégations, autres modificateurs, clés inconnues) : sonde ne démarre pas avec une règle qu'il ne comprendrait qu'à moitié.
 
@@ -115,7 +135,7 @@ curl http://127.0.0.1:9102/metrics
 - **Une adresse locale ou privée seulement** : la page n'a pas de mot de passe, donc `:9102` et `0.0.0.0:9102` sont refusés.
 - **Seulement le neuf** : avec `-metriques`, sonde part de la fin du fichier. Un redémarrage ne renvoie pas les vieilles alertes, mais ce qui est écrit pendant l'arrêt n'est pas vu.
 
-`prometheus/alertes.yml` contient quatre alertes : `SondeDetection` (une règle `medium` ou plus), `SondeAveugle` (sonde tourne, mais un journal ne lui arrive plus), `SondeLignesPerdues` et `SondeGroupesPerdus`. Elles sont testées par `promtool test rules` (`prometheus/alertes_test.yml`). Elles seront branchées sur le homelab en V0.8.
+`prometheus/alertes.yml` contient quatre alertes : `SondeDetection` (une règle `medium` ou plus), `SondeAveugle` (sonde tourne, mais un journal ne lui arrive plus), `SondeLignesPerdues` et `SondeGroupesPerdus`. Elles sont testées par `promtool test rules` (`prometheus/alertes_test.yml`). Le homelab les charge telles quelles.
 
 ## L'image Docker
 Publiée sur GHCR à chaque étiquette `v*` : `ghcr.io/piotrgc/sonde`. Elle part de `scratch` et ne contient que le binaire et les règles (`/regles`).
@@ -125,12 +145,12 @@ Publiée sur GHCR à chaque étiquette `v*` : `ghcr.io/piotrgc/sonde`. Elle part
 mkdir -m 755 journaux && touch journaux/acces.log && mkfifo -m 644 journaux/journald
 journalctl -a -f -n 0 -o json --output-fields=MESSAGE,MESSAGE_ID,SYSLOG_IDENTIFIER,UNIT,USER_UNIT,_SYSTEMD_UNIT,_PID,_UID > journaux/journald &
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges -v "$PWD/journaux:/journaux:ro" \
-  ghcr.io/piotrgc/sonde:v0.7.0 -caddy /journaux/acces.log -journald /journaux/journald -suivre -regles /regles
+  ghcr.io/piotrgc/sonde:v1.0.0 -caddy /journaux/acces.log -journald /journaux/journald -suivre -regles /regles
 ```
 Tant que personne n'écrit dans le tube, `sonde_source_ouverte{source="journald"}` vaut 0, et l'alerte `SondeAveugle` part au bout de 2 minutes.
 
 ## Le tableau Grafana
-`grafana/sonde.json` montre si sonde tourne, les détections par règle et par technique ATT&CK, le débit de chaque journal, et ce qui n'a pas pu être analysé. Il ira dans le homelab en V0.8.
+`grafana/sonde.json` montre si sonde tourne, les détections par règle et par technique ATT&CK, le débit de chaque journal, et ce qui n'a pas pu être analysé. Le homelab charge ce même fichier.
 
 Pour le voir sans toucher au homelab, le vérificateur lance un Prometheus et un Grafana jetables, puis leur envoie une fausse attaque :
 ```sh
