@@ -39,7 +39,7 @@ func serveurMetriques(v *veille) *http.Server {
 		var page bytes.Buffer
 		v.ecrireMetriques(&page)
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-		w.Write(page.Bytes())
+		w.Write(page.Bytes()) // nosemgrep: go.lang.security.audit.xss.no-direct-write-to-responsewriter.no-direct-write-to-responsewriter -- du texte brut (text/plain), sans rien qui vienne d'un journal
 	})
 	return &http.Server{Handler: routes, ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second,
 		IdleTimeout: time.Minute, MaxHeaderBytes: 8 << 10}
@@ -63,6 +63,15 @@ func (v *veille) ecrireMetriques(w io.Writer) {
 		}{{"lue", s.lues}, {"invalide", s.invalides}, {"trop_longue", int(s.decoupeur.Jetees.Load())}, {"ignoree", s.ignorees}} {
 			fmt.Fprintf(w, "sonde_lignes_total{source=%q,resultat=%q} %d\n", s.nom, r.resultat, r.nombre)
 		}
+	}
+
+	entete("sonde_source_ouverte", "gauge", "1 si la source est ouverte, 0 si Sonde attend qu'un programme écrive dans le tube.")
+	for _, s := range v.sources {
+		ouverte := 0
+		if s.ouverte.Load() {
+			ouverte = 1
+		}
+		fmt.Fprintf(w, "sonde_source_ouverte{source=%q} %d\n", s.nom, ouverte)
 	}
 
 	entete("sonde_derniere_ligne_timestamp_seconds", "gauge", "Heure du dernier événement lu, par source (absente avant le premier).")

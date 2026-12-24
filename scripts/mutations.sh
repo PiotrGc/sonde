@@ -135,5 +135,11 @@ muter "alerte sur une métrique qui n'existe pas" $F 'increase(sonde_groupes_per
 # ---------- V0.6 : le tableau Grafana ----------
 muter "panneau sur une métrique qui n'existe pas" grafana/sonde.json 'time() - sonde_derniere_ligne_timestamp_seconds' 'time() - sonde_derniere_ligne_seconds' $M
 
+# ---------- V0.7 : le tube nommé ----------
+F=veille.go
+muter "tube suivi comme un fichier" $F 'infos.Mode()&os.ModeNamedPipe != 0' 'infos.Mode()&os.ModeSocket != 0' $M
+muter "tube dit ouvert avant qu'on y écrive" $F '			tube, err := os.Open(s.chemin)' '			s.ouverte.Store(true); tube, err := os.Open(s.chemin)' $M
+muter "source jamais dite ouverte" metriques.go 'if s.ouverte.Load() {' 'if false {' $M
+
 echo "Mutations à revoir : $problemes"
 exit $problemes

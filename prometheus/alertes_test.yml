@@ -60,3 +60,22 @@ tests:
             exp_annotations:
               titre: "Sonde : trop d'IP à suivre"
               description: "Sonde a oublié des IP encore actives, faute de place : des rafales ont pu passer inaperçues."
+
+  - name: aveugle après 2 minutes sans journal, pas pendant un simple redémarrage de journalctl
+    interval: 15s
+    input_series:
+      - series: 'sonde_source_ouverte{source="journald"}'
+        values: "1x3 0x4 1x8 0x20"
+      - series: 'sonde_source_ouverte{source="caddy"}'
+        values: "1x40"
+    alert_rule_test:
+      - alertname: SondeAveugle
+        eval_time: 2m
+        exp_alerts: []
+      - alertname: SondeAveugle
+        eval_time: 8m
+        exp_alerts:
+          - exp_labels: {source: journald}
+            exp_annotations:
+              titre: "Sonde ne voit plus journald"
+              description: "Sonde tourne, mais ne reçoit plus le journal de journald depuis 2 minutes."

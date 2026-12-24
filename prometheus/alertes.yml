@@ -13,6 +13,15 @@ groups:
           titre: "Sonde : {{ $labels.regle }}"
           description: "Règle {{ $labels.regle }} ({{ $labels.niveau }}{{ with $labels.technique }}, {{ . }}{{ end }}) déclenchée dans les 5 dernières minutes. Le détail (IP, message) est dans la sortie de sonde."
 
+      # Sonde tourne, mais plus personne n'écrit dans un de ses journaux (le service qui lance journalctl est arrêté) :
+      # up vaut toujours 1, donc ServiceTombe ne le voit pas.
+      - alert: SondeAveugle
+        expr: sonde_source_ouverte == 0
+        for: 2m
+        annotations:
+          titre: "Sonde ne voit plus {{ $labels.source }}"
+          description: "Sonde tourne, mais ne reçoit plus le journal de {{ $labels.source }} depuis 2 minutes."
+
       # Des lignes jetées sans être analysées : un journal abîmé, ou quelqu'un qui écrit des lignes géantes pour
       # passer inaperçu.
       - alert: SondeLignesPerdues

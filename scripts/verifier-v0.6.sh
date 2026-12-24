@@ -42,8 +42,8 @@ bash scripts/go.sh sh -c 'test -z "$(gofmt -l .)" && go vet ./... && go test -co
 code=$?
 [ "$code" = 0 ] || cat "$tmp/go.txt"
 verifier "gofmt, go vet et tous les tests Go" "$code"
-bash scripts/go.sh go build -trimpath -ldflags="-s -w" -o sonde . && [ "$(./sonde -version)" = "sonde 0.6.0" ]
-verifier "Le binaire se construit : sonde 0.6.0" $?
+bash scripts/go.sh go build -trimpath -ldflags="-s -w" -o sonde . && [[ "$(./sonde -version)" == "sonde "* ]]
+verifier "Le binaire se construit et donne sa version" $?
 
 mkdir -p essai/journaux
 : >essai/journaux/acces.log

@@ -34,6 +34,7 @@ func TestPageMetriques(t *testing.T) {
 		`sonde_lignes_total{source="journald",resultat="lue"} 12`,
 		`sonde_lignes_total{source="journald",resultat="invalide"} 1`,
 		`sonde_lignes_total{source="caddy",resultat="trop_longue"} 0`,
+		`sonde_source_ouverte{source="caddy"} 1`,
 		`sonde_derniere_ligne_timestamp_seconds{source="journald"} 1766253800`,
 		`sonde_detections_total{regle="user-agent-outil",niveau="medium",technique="T1595.002"} 2`,
 		`sonde_detections_total{regle="boucle-service",niveau="high",technique=""} 1`,
@@ -61,6 +62,9 @@ func TestPageAvantLecture(t *testing.T) {
 	v.ecrireMetriques(&b)
 	if n := strings.Count(b.String(), "\nsonde_detections_total{"); n != 10 {
 		t.Errorf("%d règles exposées, attendu 10 (14 moins les 4 comptées)", n)
+	}
+	if !strings.Contains(b.String(), "\nsonde_source_ouverte{source=\"caddy\"} 0\n") {
+		t.Error("source dite ouverte avant la lecture")
 	}
 	if strings.Contains(b.String(), "\nsonde_derniere_ligne_timestamp_seconds{") {
 		t.Error("heure de la dernière ligne donnée sans aucune ligne")

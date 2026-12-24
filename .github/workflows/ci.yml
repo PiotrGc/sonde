@@ -1,0 +1,96 @@
+# Intégration continue de Sonde.
+#   - À chaque push et pull request : format, go vet, tests avec -race, tests des alertes (promtool), Semgrep, Gitleaks,
+#     puis l'image Docker et ses tests (scripts/test-image.sh). Rien n'est publié.
+#   - Sur une étiquette « v* » (v0.7.0…) : en plus, l'image est publiée sur GHCR, ghcr.io/piotrgc/sonde.
+# Les actions sont épinglées par leur SHA (une étiquette peut être déplacée, un SHA non), avec leur version en
+# commentaire. Mêmes versions que dans kv-go.
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+# Par défaut, chaque job ne peut que LIRE le dépôt. Seul le job qui publie reçoit plus.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # le jeton n'a pas à rester dans .git/config après le clone
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod # la version de Go vient de go.mod : une seule source de vérité
+      - name: Format
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - name: Alertes Prometheus
+        run: >-
+          docker run --rm -v "$PWD/prometheus:/alertes:ro" -w /alertes --entrypoint promtool
+          prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+          test rules alertes_test.yml
+
+  securite:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # tout l'historique : un secret retiré dans un commit suivant reste visible
+      - name: Semgrep
+        run: >-
+          docker run --rm -v "$PWD:/src:ro"
+          semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
+          semgrep scan --config p/default --metrics=off --error /src
+      - name: Gitleaks
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro"
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --no-banner --redact
+
+  image:
+    needs: [test, securite] # pas d'image si un contrôle échoue
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write # publier sur GHCR ; le jeton n'est utilisé que sur une étiquette
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/piotrgc/sonde # en minuscules : GHCR refuse les majuscules
+          tags: |
+            type=ref,event=tag
+            type=sha
+      # Construire l'image sans la publier, puis la tester pour de vrai.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: sonde:test
+          labels: ${{ steps.meta.outputs.labels }}
+      - run: bash scripts/test-image.sh sonde:test
+      # Seulement sur une étiquette v* : publier la même image. GITHUB_TOKEN expire avec ce job.
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

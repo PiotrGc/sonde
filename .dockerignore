@@ -1,0 +1,12 @@
+# Ce que « docker build » n'envoie pas au moteur : rien de tout ça ne sert à compiler.
+.git
+.github
+/sonde
+essai
+exemples
+grafana
+prometheus
+regles/tests
+scripts
+Dockerfile
+.dockerignore

@@ -1,5 +1,7 @@
 # sonde
 
+[![CI](https://github.com/PiotrGc/sonde/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PiotrGc/sonde/actions/workflows/ci.yml)
+
 Un mini-SIEM pour mon [homelab](https://github.com/PiotrGc/homelab). Il lit les journaux d'accès de Caddy et le journal système (journald), repère les comportements suspects avec des règles au format [Sigma](https://github.com/SigmaHQ/sigma-specification) taguées [MITRE ATT&CK](https://attack.mitre.org/), et m'alerte sur mon téléphone par l'Alertmanager et le ntfy du homelab. Écrit en Go, avec une seule dépendance hors de la bibliothèque standard : [go.yaml.in/yaml/v3](https://github.com/yaml/go-yaml), pour lire les règles.
 
 sonde est **en lecture seule** : il lit des journaux, il n'agit jamais (pas de bannissement d'IP). Un outil qui avale des données écrites par n'importe qui sur Internet ne doit pas avoir le pouvoir de toucher au système.
@@ -30,10 +32,10 @@ flowchart LR
 - [x] **V0.1** : lire le journal d'accès de Caddy, d'un coup ou en le suivant comme `tail -F` (rotation comprise) ; lignes géantes jetées, en-têtes secrets retirés, texte échappé avant affichage.
 - [x] **V0.2** : les règles au format Sigma (un sous-ensemble), taguées ATT&CK, chacune testée sur un journal qui la déclenche et un qui ne la déclenche pas.
 - [x] **V0.3** : la corrélation (rafales de 401 et de 404 par IP), en fenêtre glissante, avec une mémoire bornée et une seule alerte par fenêtre.
-- [ ] V0.4 : lire journald (`journalctl` dans un tuyau), seul ou en même temps que Caddy ; règles sudo, sessions et services en boucle. *Code écrit, à valider sur Arch.*
-- [ ] V0.5 : la page `/metrics` pour Prometheus, et les alertes (`prometheus/alertes.yml`). *Code écrit, à valider sur Arch.*
-- [ ] V0.6 : le tableau Grafana (`grafana/sonde.json`) et un banc d'essai local (`essai/`). *Code écrit, à valider sur Arch.*
-- [ ] V0.7 : le conteneur
+- [x] **V0.4** : lire journald (`journalctl` dans un tuyau), seul ou en même temps que Caddy ; règles sudo, sessions et services en boucle.
+- [x] **V0.5** : la page `/metrics` pour Prometheus, et les alertes (`prometheus/alertes.yml`).
+- [x] **V0.6** : le tableau Grafana (`grafana/sonde.json`) et un banc d'essai local (`essai/`).
+- [x] **V0.7** : l'image Docker (`scratch`, nobody, lecture seule, 10 Mo), la CI, la lecture d'un tube nommé pour journald et l'alerte « Sonde ne voit plus »
 - [ ] V0.8 : dans le homelab
 - [ ] V1.0 : la vitrine
 
@@ -88,6 +90,7 @@ journalctl -a -f -n 0 -o json --output-fields=MESSAGE,MESSAGE_ID,SYSLOG_IDENTIFI
 - **`-a` est obligatoire** : sans lui, `journalctl` remplace par `null` tout champ de 4 Kio ou plus. Une très longue commande sudo passerait inaperçue.
 - **`--output-fields` ne garde que les champs lus par les règles.** Sans lui, une commande aux arguments énormes ferait dépasser 64 Kio à la ligne, qui serait jetée (sonde le compte, et alerte). Une règle qui lit un autre champ doit l'ajouter ici.
 - **Si `journalctl` s'arrête, sonde s'arrête aussi, en erreur** : il ne continue pas à moitié aveugle.
+- **Dans un conteneur, par un tube nommé** : voir « L'image Docker ».
 - Sans être dans le groupe `systemd-journal`, `wheel` ou `adm`, `journalctl` ne montre que mes propres messages.
 - **À qui se fier** : n'importe quel compte du PC peut écrire une fausse ligne (`logger -t sudo …`), donc provoquer une fausse alerte. Pour les services en boucle, sonde vérifie que la ligne vient bien de systemd (`_PID=1`, écrit par journald) : de faux redémarrages feraient sinon taire la vraie alerte.
 - Une ligne de sudo contient la commande entière, donc un mot de passe tapé en argument. sonde ne l'affiche que sur sa sortie standard.
@@ -103,6 +106,7 @@ curl http://127.0.0.1:9102/metrics
 |---|---|
 | `sonde_detections_total{regle,niveau,technique}` | les détections de chaque règle, à 0 dès le départ |
 | `sonde_lignes_total{source,resultat}` | les lignes `lue`, `invalide`, `trop_longue` ou `ignoree` |
+| `sonde_source_ouverte{source}` | 1 si le journal est ouvert, 0 si sonde attend que quelqu'un écrive dans le tube |
 | `sonde_derniere_ligne_timestamp_seconds{source}` | l'heure du dernier événement lu |
 | `sonde_groupes_perdus_total` | les IP oubliées faute de place |
 | `sonde_info{version}` | la version |
@@ -111,7 +115,19 @@ curl http://127.0.0.1:9102/metrics
 - **Une adresse locale ou privée seulement** : la page n'a pas de mot de passe, donc `:9102` et `0.0.0.0:9102` sont refusés.
 - **Seulement le neuf** : avec `-metriques`, sonde part de la fin du fichier. Un redémarrage ne renvoie pas les vieilles alertes, mais ce qui est écrit pendant l'arrêt n'est pas vu.
 
-`prometheus/alertes.yml` contient trois alertes : `SondeDetection` (une règle `medium` ou plus), `SondeLignesPerdues` et `SondeGroupesPerdus`. Elles sont testées par `promtool test rules` (`prometheus/alertes_test.yml`). Elles seront branchées sur le homelab en V0.8.
+`prometheus/alertes.yml` contient quatre alertes : `SondeDetection` (une règle `medium` ou plus), `SondeAveugle` (sonde tourne, mais un journal ne lui arrive plus), `SondeLignesPerdues` et `SondeGroupesPerdus`. Elles sont testées par `promtool test rules` (`prometheus/alertes_test.yml`). Elles seront branchées sur le homelab en V0.8.
+
+## L'image Docker
+Publiée sur GHCR à chaque étiquette `v*` : `ghcr.io/piotrgc/sonde`. Elle part de `scratch` et ne contient que le binaire et les règles (`/regles`).
+
+**Pourquoi un tube nommé.** En Docker rootless, aucun compte du conteneur n'a le droit de lire `/var/log/journal`, et c'est très bien ainsi. `journalctl` tourne donc sur l'hôte, sous mon compte, et écrit dans un tube que le conteneur lit. Rien ne va sur le disque, et seuls les champs utiles aux règles y passent.
+```sh
+mkdir -m 755 journaux && touch journaux/acces.log && mkfifo -m 644 journaux/journald
+journalctl -a -f -n 0 -o json --output-fields=MESSAGE,MESSAGE_ID,SYSLOG_IDENTIFIER,UNIT,USER_UNIT,_SYSTEMD_UNIT,_PID,_UID > journaux/journald &
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges -v "$PWD/journaux:/journaux:ro" \
+  ghcr.io/piotrgc/sonde:v0.7.0 -caddy /journaux/acces.log -journald /journaux/journald -suivre -regles /regles
+```
+Tant que personne n'écrit dans le tube, `sonde_source_ouverte{source="journald"}` vaut 0, et l'alerte `SondeAveugle` part au bout de 2 minutes.
 
 ## Le tableau Grafana
 `grafana/sonde.json` montre si sonde tourne, les détections par règle et par technique ATT&CK, le débit de chaque journal, et ce qui n'a pas pu être analysé. Il ira dans le homelab en V0.8.
@@ -148,5 +164,6 @@ Go n'est pas installé sur l'hôte : tout passe par l'image officielle, épingl�
 ```sh
 bash scripts/go.sh sh -c 'gofmt -l . && go vet ./... && go test -count=1 ./...'
 bash scripts/go.sh sh scripts/mutations.sh
+docker build -t sonde:test . && bash scripts/test-image.sh sonde:test
 bash scripts/go.sh go build -trimpath -ldflags="-s -w" -o sonde . && ./sonde -version
 ```

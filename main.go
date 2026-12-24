@@ -20,12 +20,12 @@ import (
 )
 
 // version est affichée par « sonde -version ». Elle suit les versions du plan (V0.1 → 0.1.0).
-const version = "0.6.0"
+const version = "0.7.0"
 
 func main() {
 	afficherVersion := flag.Bool("version", false, "affiche la version et quitte")
 	cheminCaddy := flag.String("caddy", "", "journal d'accès de Caddy (JSON, une ligne par requête) à lire ; « - » : l'entrée standard")
-	cheminJournald := flag.String("journald", "", "sortie de « journalctl -a -o json » à lire : un fichier, ou « - » pour l'entrée standard")
+	cheminJournald := flag.String("journald", "", "sortie de « journalctl -a -o json » à lire : un fichier, un tube nommé (mkfifo), ou « - » pour l'entrée standard")
 	suivre := flag.Bool("suivre", false, "continuer à lire ce qui arrive, comme « tail -F » (Ctrl+C pour arrêter)")
 	dossierRegles := flag.String("regles", "", "dossier de règles Sigma (*.yml) ; n'affiche que les détections")
 	adresseMetriques := flag.String("metriques", "", "avec -suivre et -regles : servir /metrics (Prometheus) sur cette adresse locale ou privée, par exemple 127.0.0.1:9102")
