@@ -1,7 +1,7 @@
 {
   "uid": "sonde",
   "title": "Sonde",
-  "description": "Ce que Sonde a détecté dans les journaux de Caddy et de journald : sa page /metrics. Fichier versionné : grafana/sonde.json du dépôt sonde.",
+  "description": "Ce que Sonde a détecté dans les journaux de Caddy, de journald et de Racine (DNS) : sa page /metrics. Fichier versionné : grafana/sonde.json du dépôt sonde.",
   "tags": [
     "homelab",
     "securite"

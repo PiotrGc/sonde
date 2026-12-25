@@ -1,0 +1,30 @@
+title: Rafale de domaines bloqués
+id: 9451ae90-6645-4031-aca6-08018512527f
+status: test
+description: |
+  Au moins 50 domaines DIFFÉRENTS de la liste de blocage demandés en 5 minutes par le même appareil. Un logiciel
+  malveillant qui cherche son serveur essaie des dizaines de domaines à la suite. Compter les domaines, et non les
+  questions : une page répète la même question (A, AAAA, HTTPS), et une app bloquée réessaie sans fin.
+  Niveau low (Grafana, pas de notification) : beaucoup d'onglets chargés de publicité peuvent y ressembler, et le
+  seuil n'a pas encore vu de vrai trafic. À monter à medium s'il reste muet en temps normal.
+references:
+  - https://attack.mitre.org/techniques/T1568/002/
+  - https://github.com/SigmaHQ/sigma-specification/blob/v2.1.0/specification/sigma-correlation-rules-specification.md
+author: Piotr
+date: 2026-12-25
+tags:
+  - attack.command-and-control
+  - attack.t1568.002
+correlation:
+  type: value_count
+  rules:
+    - 088b89bf-ce11-411c-98c6-8501a67e304c  # domaine-bloque.yml
+  group-by:
+    - client
+  timespan: 5m
+  condition:
+    field: domaine
+    gte: 50
+falsepositives:
+  - Un navigateur qui rouvre des dizaines d'onglets chargés de publicité.
+level: low

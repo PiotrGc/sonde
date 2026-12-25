@@ -36,6 +36,7 @@ func Lire(r io.Reader, d *Decoupeur, rendre func([]byte)) error {
 //
 // Le fichier doit exister au départ ; pendant une rotation, son absence passagère est attendue.
 // shortcut: une troncature suivie d'une réécriture plus longue que l'ancienne position, entre deux pauses, passe inaperçue (comme tail -F) ; Caddy fait des rotations par renommage, pas par troncature.
+// shortcut: deux rotations entre deux pauses font sauter un fichier entier, sans que rien ne le dise ; à revoir si un journal tourne plus d'une fois par pause (Racine : 10 Mo en 500 ms, soit 20 Mo par seconde).
 func Suivre(ctx context.Context, chemin string, depuisDebut bool, pause time.Duration, d *Decoupeur, rendre func([]byte)) error {
 	f, err := os.Open(chemin)
 	if err != nil {

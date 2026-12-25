@@ -1,0 +1,4 @@
+{"ts":"2026-12-25T12:00:00.000Z","client":"192.0.2.10","nom":"www.example.org.","type":"A","code":"NOERROR","resultat":"resolue","duree_ms":24.7,"reponses":1}
+{"ts":"2026-12-25T12:00:01.000Z","client":"192.0.2.10","nom":"bloquee.example.org.","type":"A","code":"NOERROR","resultat":"cache","duree_ms":0.1,"reponses":1}
+{"ts":"2026-12-25T12:00:02.000Z","client":"192.0.2.10","nom":"imprimante.local.","type":"A","code":"NXDOMAIN","resultat":"reservee","duree_ms":0.1,"reponses":0}
+{"ts":"2026-12-25T12:00:03.000Z","client":"192.0.2.10","nom":"panne.test.","type":"A","code":"SERVFAIL","resultat":"echec","duree_ms":24.7,"reponses":0}

@@ -30,9 +30,9 @@ groups:
           titre: "Sonde : lignes de {{ $labels.source }} jetées"
           description: "Des lignes de {{ $labels.source }} n'ont pas été analysées (invalides, ou plus de 64 Kio) dans les 15 dernières minutes."
 
-      # Plus de 10 000 IP actives à la fois pour une rafale : une attaque très répartie.
+      # Plus de 10 000 IP ou domaines actifs à la fois pour une rafale : une attaque très répartie.
       - alert: SondeGroupesPerdus
         expr: increase(sonde_groupes_perdus_total[15m]) > 0
         annotations:
-          titre: "Sonde : trop d'IP à suivre"
-          description: "Sonde a oublié des IP encore actives, faute de place : des rafales ont pu passer inaperçues."
+          titre: "Sonde : trop d'adresses à suivre"
+          description: "Sonde a oublié des IP ou des domaines encore actifs, faute de place : des rafales ont pu passer inaperçues."

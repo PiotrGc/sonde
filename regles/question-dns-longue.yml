@@ -1,0 +1,31 @@
+title: Question DNS avec un très long sous-domaine
+id: 4f281fc4-a28d-4c44-9fda-f8b071239ef5
+status: test
+description: |
+  Un sous-domaine d'au moins 50 caractères. Isolé, il ne dit rien : des CDN et des antivirus en ont. Il sert de
+  brique à tunnel-dns, qui les compte ; il ne s'affiche pas seul. Deux cas sont écartés :
+  - les questions que Racine n'envoie pas dehors (bloquées, noms locaux) : rien ne peut fuir par là ;
+  - la recherche du nom d'une adresse IPv6 : 32 chiffres séparés par des points sous ip6.arpa, 63 caractères.
+references:
+  - https://attack.mitre.org/techniques/T1071/004/
+author: Piotr
+date: 2026-12-25
+tags:
+  - attack.command-and-control
+  - attack.t1071.004
+logsource:
+  product: racine
+detection:
+  selection:
+    sous_domaine|re: '^.{50}'
+  filtre_reste_ici:
+    resultat:
+      - bloquee
+      - reservee
+  filtre_ipv6_inverse:
+    domaine: ip6.arpa
+    sous_domaine|re: '^[0-9a-f](\.[0-9a-f])+$'
+  condition: selection and not 1 of filtre_*
+falsepositives:
+  - Tout CDN ou antivirus qui met une empreinte dans ses noms (d'où le comptage par tunnel-dns).
+level: informational

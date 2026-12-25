@@ -24,7 +24,7 @@ import (
 
 // Regle est une règle chargée et compilée, prête à tester des événements.
 //   - Nom    : le nom du fichier sans extension ; il relie la règle à ses journaux de test (regles/tests/<Nom>/).
-//   - Source : la source d'événements visée (logsource.product) : « caddy » ou « journald ».
+//   - Source : la source d'événements visée (logsource.product) : « caddy », « journald » ou « racine ».
 //   - Tags   : les tags ATT&CK, tels qu'écrits dans la règle (« attack.t1595.003 »).
 //   - Comptee : une corrélation compte cette règle ; elle ne doit donc pas alerter seule (un 401 isolé n'est
 //     rien, dix en une minute si). C'est ce que dit la spec quand « generate » est absent.
@@ -84,7 +84,7 @@ type logsource struct {
 
 // sourcesConnues : les sources que Sonde sait lire. Une règle sur une autre source ne pourrait jamais se
 // déclencher, donc elle est refusée.
-var sourcesConnues = []string{"caddy", "journald"}
+var sourcesConnues = []string{"caddy", "journald", "racine"}
 
 // tagDisponibilite remplace la technique ATT&CK d'une règle qui voit une panne, pas une attaque (un service qui
 // redémarre en boucle). Il faut l'écrire : une technique oubliée reste ainsi une erreur.

@@ -15,6 +15,10 @@ tests:
         values: "0x8 5x40"
       - series: 'sonde_detections_total{regle="echec-sudo",niveau="medium",technique="T1548.003"}'
         values: "7x50"
+      - series: 'sonde_detections_total{regle="tunnel-dns",niveau="high",technique="T1071.004"}'
+        values: "0x8 1x40"
+      - series: 'sonde_detections_total{regle="rafale-domaines-bloques",niveau="low",technique="T1568.002"}'
+        values: "0x8 1x40"
     alert_rule_test:
       - alertname: SondeDetection
         eval_time: 1m
@@ -30,6 +34,10 @@ tests:
             exp_annotations:
               titre: "Sonde : boucle-service"
               description: "Règle boucle-service (high) déclenchée dans les 5 dernières minutes. Le détail (IP, message) est dans la sortie de sonde."
+          - exp_labels: {regle: tunnel-dns, niveau: high, technique: T1071.004}
+            exp_annotations:
+              titre: "Sonde : tunnel-dns"
+              description: "Règle tunnel-dns (high, T1071.004) déclenchée dans les 5 dernières minutes. Le détail (IP, message) est dans la sortie de sonde."
       - alertname: SondeDetection
         eval_time: 10m
         exp_alerts: []
@@ -58,8 +66,8 @@ tests:
         exp_alerts:
           - exp_labels: {}
             exp_annotations:
-              titre: "Sonde : trop d'IP à suivre"
-              description: "Sonde a oublié des IP encore actives, faute de place : des rafales ont pu passer inaperçues."
+              titre: "Sonde : trop d'adresses à suivre"
+              description: "Sonde a oublié des IP ou des domaines encore actifs, faute de place : des rafales ont pu passer inaperçues."
 
   - name: aveugle après 2 minutes sans journal, pas pendant un simple redémarrage de journalctl
     interval: 15s

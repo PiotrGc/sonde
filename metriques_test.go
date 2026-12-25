@@ -60,8 +60,8 @@ func TestPageAvantLecture(t *testing.T) {
 	v, _ := nouvelleVeille(t, "exemples/caddy.log", "", nil)
 	var b bytes.Buffer
 	v.ecrireMetriques(&b)
-	if n := strings.Count(b.String(), "\nsonde_detections_total{"); n != 10 {
-		t.Errorf("%d règles exposées, attendu 10 (14 moins les 4 comptées)", n)
+	if n := strings.Count(b.String(), "\nsonde_detections_total{"); n != 12 {
+		t.Errorf("%d règles exposées, attendu 12 (18 moins les 6 comptées)", n)
 	}
 	if !strings.Contains(b.String(), "\nsonde_source_ouverte{source=\"caddy\"} 0\n") {
 		t.Error("source dite ouverte avant la lecture")

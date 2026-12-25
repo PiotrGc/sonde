@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests de l'image Docker de Sonde (V0.7) : elle est petite et durcie, elle lit un fichier et un tube nommé montés en
-# lecture seule, sa page /metrics est valide, elle s'arrête en erreur si un journal se tait, et proprement sur
+# lecture seule, elle ne dévoile pas les noms du journal de Racine, sa page /metrics est valide, elle s'arrête en erreur si un journal se tait, et proprement sur
 # « docker stop ». Lancé par la CI après la construction de l'image, et à la main sous Linux avec Docker :
 #   docker build -t sonde:test . && bash scripts/test-image.sh sonde:test
 # Chaque test affiche OK ou ÉCHEC. Le code de sortie est le nombre d'échecs : 0 veut dire que tout passe.
@@ -22,13 +22,13 @@ verifier() {
 nettoyer() {
   exec 3>&- # ferme le tube : rien ne reste bloqué dessus
   docker rm -f "$nom" >/dev/null 2>&1
-  [ -n "${tmp:-}" ] && rm -f "$tmp/acces.log" "$tmp/journald" "$tmp/page" && rmdir "$tmp"
+  [ -n "${tmp:-}" ] && rm -f "$tmp/acces.log" "$tmp/racine.log" "$tmp/journald" "$tmp/page" && rmdir "$tmp"
 }
 trap nettoyer EXIT
 docker rm -f "$nom" >/dev/null 2>&1
 tmp=$(mktemp -d) || exit 1
 chmod 755 "$tmp" # lu par nobody dans le conteneur
-: >"$tmp/acces.log" && mkfifo "$tmp/journald" && chmod 644 "$tmp/acces.log" "$tmp/journald"
+: >"$tmp/acces.log" && : >"$tmp/racine.log" && mkfifo "$tmp/journald" && chmod 644 "$tmp/acces.log" "$tmp/racine.log" "$tmp/journald"
 
 # page : la page /metrics, lue depuis un conteneur qui partage le réseau de Sonde (elle n'écoute que sur 127.0.0.1).
 page() { docker run --rm --network "container:$nom" --entrypoint wget "$prom" -qO- http://127.0.0.1:9102/metrics 2>/dev/null; }
@@ -53,9 +53,13 @@ verifier "sans option, elle donne la version de main.go" $?
 sortie=$(docker run --rm --network none -v "$tmp:/journaux:ro" "$image" -caddy /journaux/acces.log -suivre -regles /regles -metriques 0.0.0.0:9102 2>&1)
 [ $? = 2 ] && grep -q "adresse" <<<"$sortie"
 verifier "écouter partout (0.0.0.0) est refusé" $?
+sortie=$(docker run --rm --network none -v "$tmp:/journaux:ro" "$image" -racine /journaux/racine.log 2>&1)
+[ $? = 2 ] && grep -q "historique" <<<"$sortie"
+verifier "-racine sans -regles est refusé (il afficherait tout l'historique)" $?
 
 docker run -d --name "$nom" --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 64m \
-  -v "$tmp:/journaux:ro" "$image" -caddy /journaux/acces.log -journald /journaux/journald -suivre -regles /regles \
+  -v "$tmp:/journaux:ro" "$image" -caddy /journaux/acces.log -journald /journaux/journald \
+  -racine /journaux/racine.log -suivre -regles /regles \
   -metriques 127.0.0.1:9102 >/dev/null
 attendre_ligne 'sonde_source_ouverte{source="journald"} 0'
 verifier "personne n'écrit dans le tube : la source journald est dite fermée" $?
@@ -66,11 +70,16 @@ verifier "les $nombre règles du dépôt sont dans l'image" $?
 exec 3>"$tmp/journald" # ce que fait journalctl dans le homelab : garder le tube ouvert et y écrire
 cat exemples/journald.log >&3
 cat exemples/caddy.log >>"$tmp/acces.log"
+cat regles/tests/tunnel-dns/declenche.log >>"$tmp/racine.log"
 attendre_ligne 'sonde_detections_total{regle="shell-root-sudo",niveau="medium",technique="T1548.003"} 1' \
   && grep -qxF 'sonde_source_ouverte{source="journald"} 1' "$tmp/page"
 verifier "tube : un shell root est détecté" $?
 attendre_ligne 'sonde_detections_total{regle="traversee-de-chemin",niveau="high",technique="T1190"} 1'
 verifier "fichier : une traversée de chemin est détectée" $?
+attendre_ligne 'sonde_detections_total{regle="tunnel-dns",niveau="high",technique="T1071.004"} 1'
+verifier "Racine : un tunnel DNS est détecté" $?
+! grep -qE '\.test|example\.org' "$tmp/page" && [ "$(docker logs "$nom" 2>/dev/null | grep -c '\.test\.')" = 1 ]
+verifier "aucun nom de domaine dans la page, un seul dans la sortie : celui du tunnel" $?
 docker run --rm -i --network none --entrypoint promtool "$prom" check metrics <"$tmp/page" >/dev/null 2>&1
 verifier "promtool check metrics : page valide" $?
 

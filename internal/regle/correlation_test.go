@@ -202,6 +202,59 @@ func TestRafaleMemoireBornee(t *testing.T) {
 	}
 }
 
+// TestValeursDistinctes : value_count compte les valeurs différentes de « field », pas les événements.
+func TestValeursDistinctes(t *testing.T) {
+	// Chaque accès : une seconde, puis la valeur comptée (« » : le champ manque).
+	type acces struct {
+		seconde int
+		valeur  string
+	}
+	cas := []struct {
+		nom     string
+		acces   []acces
+		attendu []int
+	}{
+		{"trois valeurs", []acces{{0, "a"}, {1, "b"}, {2, "c"}}, []int{2}},
+		{"une valeur répétée", []acces{{0, "a"}, {1, "a"}, {2, "a"}, {3, "a"}, {4, "b"}, {5, "b"}}, nil},
+		{"répétitions au milieu", []acces{{0, "a"}, {1, "b"}, {2, "a"}, {3, "b"}, {4, "c"}}, []int{4}},
+		{"trop étalées", []acces{{0, "a"}, {40, "b"}, {80, "c"}}, nil},
+		// « a », vue à 0 s, est revue à 50 s : c'est sa dernière heure qui compte, les trois sont dans la minute.
+		{"valeur revue", []acces{{0, "a"}, {45, "b"}, {50, "a"}, {70, "c"}}, []int{70}},
+		{"une seule alerte par fenêtre", []acces{{0, "a"}, {1, "b"}, {2, "c"}, {3, "d"}, {4, "e"}}, []int{2}},
+		{"champ absent", []acces{{0, "a"}, {1, "b"}, {2, ""}, {3, ""}}, nil},
+	}
+	for _, c := range cas {
+		r := rafaleValide(t, "event_count", "value_count", "gte: 3", "gte: 3\n    field: request.host")
+		var vues []int
+		for _, a := range c.acces {
+			e := visite("192.0.2.1", time.Duration(a.seconde)*time.Second)
+			if a.valeur != "" {
+				e.Champs["request"].(map[string]any)["host"] = a.valeur
+			}
+			if r.Correspond(e) {
+				vues = append(vues, a.seconde)
+			}
+		}
+		if fmt.Sprint(vues) != fmt.Sprint(c.attendu) {
+			t.Errorf("%s : alertes à %v, attendu %v", c.nom, vues, c.attendu)
+		}
+	}
+}
+
+// TestValeursDistinctesBornees : un tunnel de milliers de noms différents ne fait garder que « seuil » valeurs.
+func TestValeursDistinctesBornees(t *testing.T) {
+	r := rafaleValide(t, "event_count", "value_count", "gte: 3", "gte: 3\n    field: request.host")
+	for i := range 5000 {
+		e := visite("192.0.2.1", time.Duration(i)*time.Millisecond)
+		e.Champs["request"].(map[string]any)["host"] = fmt.Sprint(i)
+		r.Correspond(e)
+	}
+	g := r.correlation.ordre.Front().Value.(*groupe)
+	if len(g.heures) != 3 || len(g.valeurs) != 3 {
+		t.Errorf("%d heures et %d valeurs gardées, attendu 3 et 3", len(g.heures), len(g.valeurs))
+	}
+}
+
 // TestDuree : les quatre unités de la spec.
 func TestDuree(t *testing.T) {
 	for texte, attendu := range map[string]time.Duration{
@@ -216,27 +269,30 @@ func TestDuree(t *testing.T) {
 // TestCorrelationsRefusees : comme pour les règles simples, ce que Sonde ne comprend pas est refusé.
 func TestCorrelationsRefusees(t *testing.T) {
 	cas := map[string][2]string{
-		"autre type":            {"type: event_count", "type: value_count"},
-		"sans type":             {"  type: event_count\n", ""},
-		"sans règle":            {"  rules:\n    - 0f1e2d3c-4b5a-4968-8776-655443322110\n", ""},
-		"règle inconnue":        {"- 0f1e2d3c", "- 9f1e2d3c"},
-		"compte elle-même":      {"- 0f1e2d3c", "- 2f1e2d3c"},
-		"sans group-by":         {"  group-by:\n    - request.client_ip\n", ""},
-		"group-by vide":         {"- request.client_ip", "- ''"},
-		"sans timespan":         {"  timespan: 1m\n", ""},
-		"timespan sans unité":   {"timespan: 1m", "timespan: '60'"},
-		"timespan nul":          {"timespan: 1m", "timespan: 0m"},
-		"timespan en majuscule": {"timespan: 1m", "timespan: 1M"},
-		"timespan composé":      {"timespan: 1m", "timespan: 1h30m"},
-		"sans condition":        {"  condition:\n    gte: 3\n", ""},
-		"autre comparaison":     {"gte: 3", "gt: 3"},
-		"deux comparaisons":     {"gte: 3", "gte: 3\n    lte: 5"},
-		"seuil nul":             {"gte: 3", "gte: 0"},
-		"seuil trop grand":      {"gte: 3", "gte: 1001"},
-		"generate":              {"  timespan: 1m", "  timespan: 1m\n  generate: true"},
-		"avec detection":        {"level: high", "level: high\ndetection:\n  sel:\n    status: 401\n  condition: sel"},
-		"avec logsource":        {"level: high", "level: high\nlogsource:\n  product: caddy"},
-		"sans technique ATT&CK": {"  - attack.t1595.003", "  - attack.reconnaissance"},
+		"autre type":             {"type: event_count", "type: temporal"},
+		"value_count sans field": {"type: event_count", "type: value_count"},
+		"event_count avec field": {"gte: 3", "gte: 3\n    field: request.uri"},
+		"field en liste":         {"gte: 3", "gte: 3\n    field: [request.uri, status]"},
+		"sans type":              {"  type: event_count\n", ""},
+		"sans règle":             {"  rules:\n    - 0f1e2d3c-4b5a-4968-8776-655443322110\n", ""},
+		"règle inconnue":         {"- 0f1e2d3c", "- 9f1e2d3c"},
+		"compte elle-même":       {"- 0f1e2d3c", "- 2f1e2d3c"},
+		"sans group-by":          {"  group-by:\n    - request.client_ip\n", ""},
+		"group-by vide":          {"- request.client_ip", "- ''"},
+		"sans timespan":          {"  timespan: 1m\n", ""},
+		"timespan sans unité":    {"timespan: 1m", "timespan: '60'"},
+		"timespan nul":           {"timespan: 1m", "timespan: 0m"},
+		"timespan en majuscule":  {"timespan: 1m", "timespan: 1M"},
+		"timespan composé":       {"timespan: 1m", "timespan: 1h30m"},
+		"sans condition":         {"  condition:\n    gte: 3\n", ""},
+		"autre comparaison":      {"gte: 3", "gt: 3"},
+		"deux comparaisons":      {"gte: 3", "gte: 3\n    lte: 5"},
+		"seuil nul":              {"gte: 3", "gte: 0"},
+		"seuil trop grand":       {"gte: 3", "gte: 1001"},
+		"generate":               {"  timespan: 1m", "  timespan: 1m\n  generate: true"},
+		"avec detection":         {"level: high", "level: high\ndetection:\n  sel:\n    status: 401\n  condition: sel"},
+		"avec logsource":         {"level: high", "level: high\nlogsource:\n  product: caddy"},
+		"sans technique ATT&CK":  {"  - attack.t1595.003", "  - attack.reconnaissance"},
 	}
 	for nom, c := range cas {
 		texte := strings.Replace(compteurValide, c[0], c[1], 1)

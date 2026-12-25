@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/PiotrGc/sonde/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PiotrGc/sonde/actions/workflows/ci.yml)
 
-Un mini-SIEM pour mon [homelab](https://github.com/PiotrGc/homelab). Il lit les journaux d'accès de Caddy et le journal système (journald), repère les comportements suspects avec des règles au format [Sigma](https://github.com/SigmaHQ/sigma-specification) taguées [MITRE ATT&CK](https://attack.mitre.org/), et m'alerte sur mon téléphone par l'Alertmanager et le ntfy du homelab. Écrit en Go, avec une seule dépendance hors de la bibliothèque standard : [go.yaml.in/yaml/v3](https://github.com/yaml/go-yaml), pour lire les règles.
+Un mini-SIEM pour mon [homelab](https://github.com/PiotrGc/homelab). Il lit les journaux d'accès de Caddy, le journal système (journald) et celui de [Racine](https://github.com/PiotrGc/racine), mon résolveur DNS, repère les comportements suspects avec des règles au format [Sigma](https://github.com/SigmaHQ/sigma-specification) taguées [MITRE ATT&CK](https://attack.mitre.org/), et m'alerte sur mon téléphone par l'Alertmanager et le ntfy du homelab. Écrit en Go, avec une seule dépendance hors de la bibliothèque standard : [go.yaml.in/yaml/v3](https://github.com/yaml/go-yaml), pour lire les règles.
 
 sonde est **en lecture seule** : il lit des journaux, il n'agit jamais (pas de bannissement d'IP). Un outil qui avale des données écrites par n'importe qui sur Internet ne doit pas avoir le pouvoir de toucher au système.
 
@@ -10,6 +10,7 @@ sonde est **en lecture seule** : il lit des journaux, il n'agit jamais (pas de b
 flowchart LR
     caddy["Journal de Caddy<br/>(JSON, lecture seule)"] --> sonde
     journald["journald<br/>(lecture seule)"] --> sonde
+    racine["Journal de Racine<br/>(DNS, lecture seule)"] --> sonde
     regles["Règles Sigma<br/>+ ATT&CK"] --> sonde["sonde<br/>Go"]
     sonde -- "/metrics" --> prom["Prometheus"]
     prom --> am["Alertmanager"] --> ntfy["ntfy<br/>téléphone"]
@@ -40,6 +41,8 @@ Et pour chaque règle, une [fiche de réponse](docs/fiches-de-reponse.md) dit qu
 | journald | échecs de sudo, shell root par sudo | T1548.003 |
 | journald | ouverture de session | T1078 |
 | journald | service qui redémarre en boucle | aucune (disponibilité) |
+| Racine | tunnel DNS : des données cachées dans des noms de domaine | T1071.004 |
+| Racine | rafale de domaines bloqués | T1568.002 |
 
 ## État
 - [x] **V0.0** : le dépôt, `sonde -version`, le format commun des événements et ses tests.
@@ -53,8 +56,10 @@ Et pour chaque règle, une [fiche de réponse](docs/fiches-de-reponse.md) dit qu
 - [x] **V0.8** : dans le [homelab](https://github.com/PiotrGc/homelab) (V1.17) : une fausse attaque à travers Caddy fait sonner le téléphone, de bout en bout
 - [x] **V1.0** : la vitrine : les fiches de réponse, ce README
 
+- [x] **V1.1** : lire le journal de [Racine](https://github.com/PiotrGc/racine) (DNS) ; un tunnel DNS et une rafale de domaines bloqués, avec la corrélation `value_count`
+
 ## Les règles
-Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https://github.com/SigmaHQ/sigma-specification). Les champs sont ceux du journal lu : pour Caddy, en chemin pointé (`request.uri`, `request.headers.User-Agent`, `status`) ; pour journald, ceux de `journalctl -o json` (`MESSAGE`, `SYSLOG_IDENTIFIER`, `UNIT`).
+Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https://github.com/SigmaHQ/sigma-specification). Les champs sont ceux du journal lu : pour Caddy, en chemin pointé (`request.uri`, `request.headers.User-Agent`, `status`) ; pour journald, ceux de `journalctl -o json` (`MESSAGE`, `SYSLOG_IDENTIFIER`, `UNIT`) ; pour Racine, ceux de son journal (`nom`, `type`, `resultat`), plus deux que sonde calcule, `domaine` et `sous_domaine`.
 
 | Règle | Niveau | ATT&CK |
 |---|---|---|
@@ -69,6 +74,9 @@ Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https:/
 | `ouverture-session` : écran de connexion, console, SSH | low | T1078 |
 | `boucle-service`, `boucle-service-utilisateur` : 5 relances en 10 min du même service | high | `sonde.disponibilite` |
 | `redemarrage-service`, `redemarrage-service-utilisateur` : comptées par les deux boucles, jamais affichées seules | informational | `sonde.disponibilite` |
+| `tunnel-dns` : 20 longs sous-domaines différents sous un même domaine en 5 min | high | T1071.004 |
+| `rafale-domaines-bloques` : 50 domaines bloqués différents en 5 min pour le même appareil | low | T1568.002 |
+| `question-dns-longue`, `domaine-bloque` : comptées par ces deux règles, jamais affichées seules | informational | T1071.004, T1568.002 |
 
 Une panne n'est pas une attaque : une règle sans technique ATT&CK doit porter le tag `sonde.disponibilite`, sinon elle est refusée.
 
@@ -97,8 +105,9 @@ correlation:
 ```
 - **Fenêtre glissante** : sonde regarde la minute qui précède chaque événement. Avec une fenêtre fixe (de 18:00 à 18:01), 8 essais à la fin d'une minute et 6 au début de la suivante passeraient inaperçus.
 - **Une alerte par fenêtre** : 50 essais en 30 secondes donnent une alerte, pas 41. Une attaque qui dure alerte de nouveau à chaque minute.
-- **Mémoire bornée** : au plus 10 000 IP suivies par règle (11 Mio mesurés pour `rafale-404`). Au-delà, l'IP la moins récemment active est oubliée, et le bilan le dit (`groupes perdus`).
-- **Pris en charge** : `event_count`, une ou plusieurs règles par `id`, `group-by`, `timespan` (`30s`, `1m`, `2h`, `1d`), `gte` de 1 à 1000. Le reste est refusé au chargement (`value_count`, `temporal`, `gt`, `aliases`, `generate`, corrélation de corrélations…).
+- **Mémoire bornée** : au plus 10 000 IP ou domaines suivis par règle (11 Mio mesurés pour `rafale-404`). Au-delà, le moins récemment actif est oublié, et le bilan le dit (`groupes perdus`).
+- **Compter des valeurs différentes** : `value_count` avec `field: sous_domaine` compte 20 noms différents, pas 20 fois le même. sonde ne garde que les dernières valeurs, autant que le seuil, sous forme d'empreintes.
+- **Pris en charge** : `event_count` et `value_count` (un seul champ), une ou plusieurs règles par `id`, `group-by`, `timespan` (`30s`, `1m`, `2h`, `1d`), `gte` de 1 à 1000. Le reste est refusé au chargement (`temporal`, `gt`, `aliases`, `generate`, corrélation de corrélations…).
 
 **Ce que les rafales ne voient pas :** un attaquant lent (9 essais par minute), ou un attaquant qui change d'IP à chaque essai (facile en IPv6, où une seule machine dispose de tout un bloc d'adresses).
 
@@ -117,6 +126,18 @@ journalctl -a -f -n 0 -o json --output-fields=MESSAGE,MESSAGE_ID,SYSLOG_IDENTIFI
 
 **Ce que ces règles ne voient pas :** un shell root ouvert depuis un autre programme (`sudo vim`, puis `:!sh`), et un conteneur qui redémarre en boucle (c'est Docker qui le relance, pas systemd).
 
+## Lire le journal de Racine (DNS)
+```sh
+./sonde -racine /chemin/questions.log -suivre -regles regles
+```
+Presque tout programme commence par une question DNS, y compris un logiciel malveillant, et le DNS passe à travers la plupart des pare-feux.
+- **Vie privée : ce journal est un historique de navigation.** sonde n'affiche que le nom qui déclenche une détection, aucun nom ne va dans `/metrics`, et `-racine` sans `-regles` est refusé, parce qu'il afficherait tout.
+- **`tunnel-dns`** : un programme découpe des données et les met dans les noms qu'il demande (`<morceau>.exemple.test`). Trois choses le distinguent d'un CDN ou d'une mise à jour : des sous-domaines longs (50 caractères ou plus), tous différents, et beaucoup en peu de temps. Les questions que Racine a bloquées ne comptent pas : rien n'est sorti.
+- **`rafale-domaines-bloques`** compte les domaines, pas les questions : une app bloquée qui réessaie 200 fois n'alerte pas. Niveau `low`, sans notification, tant que le seuil n'a pas vu assez de vrai trafic.
+- **Le domaine parent est fait des deux dernières étiquettes**, sans la liste des suffixes publics. `a.co.uk` et `b.co.uk` comptent donc pour un seul domaine, `co.uk`. Le choix est volontaire : l'erreur donne une fausse alerte, jamais un tunnel manqué.
+
+**Ce que ces règles ne voient pas :** un tunnel lent (moins de 20 noms en 5 minutes), aux noms courts, réparti sur beaucoup de domaines, ou caché dans une zone `ip6.arpa` sous la forme d'adresses ; des données reçues par les réponses, que le journal ne contient pas ; et un programme qui n'utilise pas Racine (DNS chiffré du navigateur, autre serveur DNS).
+
 ## Métriques et alertes
 ```sh
 journalctl -a -f -n 0 -o json --output-fields=MESSAGE,MESSAGE_ID,SYSLOG_IDENTIFIER,UNIT,USER_UNIT,_SYSTEMD_UNIT,_PID,_UID | ./sonde -journald - -suivre -regles regles -metriques 127.0.0.1:9102
@@ -128,10 +149,10 @@ curl http://127.0.0.1:9102/metrics
 | `sonde_lignes_total{source,resultat}` | les lignes `lue`, `invalide`, `trop_longue` ou `ignoree` |
 | `sonde_source_ouverte{source}` | 1 si le journal est ouvert, 0 si sonde attend que quelqu'un écrive dans le tube |
 | `sonde_derniere_ligne_timestamp_seconds{source}` | l'heure du dernier événement lu |
-| `sonde_groupes_perdus_total` | les IP oubliées faute de place |
+| `sonde_groupes_perdus_total` | les IP et domaines oubliés faute de place |
 | `sonde_info{version}` | la version |
 
-- **Aucune donnée des journaux dans les étiquettes** : ni IP, ni URI, ni compte. L'alerte donne la règle ; l'IP se lit dans la sortie de sonde.
+- **Aucune donnée des journaux dans les étiquettes** : ni IP, ni URI, ni compte, ni nom de domaine. L'alerte donne la règle ; l'IP se lit dans la sortie de sonde.
 - **Une adresse locale ou privée seulement** : la page n'a pas de mot de passe, donc `:9102` et `0.0.0.0:9102` sont refusés.
 - **Seulement le neuf** : avec `-metriques`, sonde part de la fin du fichier. Un redémarrage ne renvoie pas les vieilles alertes, mais ce qui est écrit pendant l'arrêt n'est pas vu.
 
@@ -145,8 +166,10 @@ Publiée sur GHCR à chaque étiquette `v*` : `ghcr.io/piotrgc/sonde`. Elle part
 mkdir -m 755 journaux && touch journaux/acces.log && mkfifo -m 644 journaux/journald
 journalctl -a -f -n 0 -o json --output-fields=MESSAGE,MESSAGE_ID,SYSLOG_IDENTIFIER,UNIT,USER_UNIT,_SYSTEMD_UNIT,_PID,_UID > journaux/journald &
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges -v "$PWD/journaux:/journaux:ro" \
-  ghcr.io/piotrgc/sonde:v1.0.0 -caddy /journaux/acces.log -journald /journaux/journald -suivre -regles /regles
+  ghcr.io/piotrgc/sonde:v1.1.0 -caddy /journaux/acces.log -journald /journaux/journald -suivre -regles /regles
 ```
+Pour lire aussi Racine, monter **le dossier** de son journal en lecture seule, pas le fichier : à la rotation, un fichier monté seul resterait l'ancien. Le journal n'est lisible que par le compte 65534, celui de sonde. Il doit exister quand sonde démarre, sinon sonde s'arrête en erreur.
+
 Tant que personne n'écrit dans le tube, `sonde_source_ouverte{source="journald"}` vaut 0, et l'alerte `SondeAveugle` part au bout de 2 minutes.
 
 ## Le tableau Grafana
@@ -176,6 +199,10 @@ docker compose -f essai/compose.yaml down -v        # tout arrêter
 ```sh
 ./sonde -journald exemples/journald.log -regles regles   # 4 détections
 ./sonde -caddy exemples/caddy.log -journald exemples/journald.log -regles regles   # les deux à la fois
+```
+Pour le DNS, `regles/tests/` suffit : un fichier qui sort par morceaux au milieu d'une navigation ordinaire.
+```sh
+./sonde -racine regles/tests/tunnel-dns/declenche.log -regles regles   # 212 questions → une alerte
 ```
 Chaque accès sort sur une ligne (heure, IP, méthode, URI, statut, user-agent), chaque entrée de journald aussi (heure, programme, unité, message), textes entre guillemets et échappés : `"/\x1b[31mrouge"` au lieu d'un terminal qui passe au rouge. Le bilan (lignes lues, invalides, trop longues, ignorées, puis détections et groupes perdus) sort sur la sortie d'erreur.
 

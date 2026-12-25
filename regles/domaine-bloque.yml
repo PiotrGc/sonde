@@ -1,0 +1,22 @@
+title: Domaine bloqué par Racine
+id: 088b89bf-ce11-411c-98c6-8501a67e304c
+status: test
+description: |
+  Un nom de la liste de blocage (publicité, pistage, logiciels malveillants). Isolé, c'est la navigation de tous les
+  jours. Il sert de brique à rafale-domaines-bloques, qui les compte ; il ne s'affiche pas seul.
+references:
+  - https://attack.mitre.org/techniques/T1568/002/
+author: Piotr
+date: 2026-12-25
+tags:
+  - attack.command-and-control
+  - attack.t1568.002
+logsource:
+  product: racine
+detection:
+  selection:
+    resultat: bloquee
+  condition: selection
+falsepositives:
+  - Toute page avec de la publicité (d'où le comptage par rafale-domaines-bloques).
+level: informational

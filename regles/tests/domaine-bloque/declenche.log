@@ -1,0 +1,2 @@
+{"ts":"2026-12-25T12:00:00.000Z","client":"192.0.2.10","nom":"collecte.pisteur01.test.","type":"A","code":"NXDOMAIN","resultat":"bloquee","duree_ms":0.1,"reponses":0}
+{"ts":"2026-12-25T12:00:01.000Z","client":"192.0.2.10","nom":"2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a.publicite.test.","type":"HTTPS","code":"NXDOMAIN","resultat":"bloquee","duree_ms":0.1,"reponses":0}

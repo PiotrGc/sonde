@@ -1,0 +1,31 @@
+title: Tunnel DNS (données cachées dans des noms de domaine)
+id: 696176fd-c4af-4610-913d-1b73132b2256
+status: test
+description: |
+  Au moins 20 longs sous-domaines DIFFÉRENTS sous un même domaine en 5 minutes. Un programme découpe des données en
+  morceaux et les met dans les noms qu'il demande : elles arrivent chez celui qui tient le domaine, même si le
+  pare-feu ne laisse passer que le DNS. Chaque morceau est nouveau, alors qu'un CDN redemande les mêmes noms.
+  20 noms de 50 caractères, c'est environ 500 octets sortis.
+references:
+  - https://attack.mitre.org/techniques/T1071/004/
+  - https://github.com/SigmaHQ/sigma-specification/blob/v2.1.0/specification/sigma-correlation-rules-specification.md
+author: Piotr
+date: 2026-12-25
+tags:
+  - attack.command-and-control
+  - attack.t1071.004
+correlation:
+  type: value_count
+  rules:
+    - 4f281fc4-a28d-4c44-9fda-f8b071239ef5  # question-dns-longue.yml
+  group-by:
+    - domaine
+  timespan: 5m
+  condition:
+    field: sous_domaine
+    gte: 20
+falsepositives:
+  - Un antivirus qui vérifie chaque fichier par une question DNS (l'empreinte du fichier est dans le nom).
+  - Une page qui met un identifiant nouveau dans chaque nom (publicité, mesure d'audience).
+  - Un suffixe partagé par des sites sans rapport (co.uk, amazonaws.com) - Sonde les compte comme un seul domaine.
+level: high

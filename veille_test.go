@@ -13,6 +13,7 @@ import (
 
 	"github.com/PiotrGc/sonde/internal/caddy"
 	"github.com/PiotrGc/sonde/internal/journald"
+	"github.com/PiotrGc/sonde/internal/racine"
 	"github.com/PiotrGc/sonde/internal/regle"
 )
 
@@ -60,6 +61,30 @@ func TestDeuxSources(t *testing.T) {
 	v.bilan(&bilan)
 	if want := "journald : lignes lues 12, invalides 1, trop longues 0"; !strings.Contains(bilan.String(), want) {
 		t.Errorf("bilan sans %q :\n%s", want, &bilan)
+	}
+}
+
+// TestViePrivee : le journal de Racine est un historique de navigation. La page /metrics n'en montre aucun nom, et la
+// sortie seulement celui de la question qui déclenche l'alerte.
+func TestViePrivee(t *testing.T) {
+	v, sortie := nouvelleVeille(t, "", "", nil)
+	v.sources = append(v.sources, nouvelleSource("racine", "regles/tests/tunnel-dns/declenche.log", racine.Decoder, racine.Resume))
+	if err := v.lire(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(sortie.String(), "\n"); n != 1 || !strings.Contains(sortie.String(), ".fuite.test.") {
+		t.Errorf("%d lignes affichées, attendu une seule, celle du tunnel :\n%s", n, sortie)
+	}
+	var b bytes.Buffer
+	v.ecrireMetriques(&b)
+	v.bilan(&b)
+	if !strings.Contains(b.String(), `sonde_detections_total{regle="tunnel-dns",niveau="high",technique="T1071.004"} 1`+"\n") {
+		t.Errorf("tunnel pas compté :\n%s", &b)
+	}
+	for _, interdit := range []string{".test", "example.org", "192.0.2.10"} {
+		if strings.Contains(b.String(), interdit) {
+			t.Errorf("la page ou le bilan contient %q", interdit)
+		}
 	}
 }
 

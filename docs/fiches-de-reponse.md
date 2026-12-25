@@ -58,7 +58,19 @@ Sur ce homelab, rien n'est ouvert sur Internet : une attaque par Caddy vient for
 1. `systemctl --user status <service>` puis `journalctl --user -u <service> -n 50`.
 2. **Si c'est `sonde-journal`**, sonde ne reçoit plus le journal système : l'alerte `SondeAveugle` suit au bout de 2 minutes.
 
+## tunnel-dns
+*high, T1071.004 : 20 longs sous-domaines différents sous un même domaine en 5 minutes.*
+1. **Le domaine**, à la fin du nom affiché. Un antivirus, un CDN ou un service que j'utilise ? Le chercher **sans l'ouvrir** : son âge et son propriétaire (`whois <domaine>`). Un domaine inconnu créé il y a quelques jours est un très mauvais signe.
+2. **Le programme.** sonde connaît l'appareil, pas le programme. Sur le PC : `ss -tunp` et `ps aux --sort=start_time`, en cherchant ce qui vient de démarrer.
+3. **Un doute sérieux :** couper le réseau du PC, puis ajouter le domaine à la liste de blocage de Racine. Bloquer seulement ne suffit pas : le programme est toujours là.
+4. **Ce qui est sorti :** le début des noms, dans le journal de Racine, contient les données (souvent en hexadécimal ou en base32). Considérer comme volés les secrets que ce compte pouvait lire, et les changer.
+
+## rafale-domaines-bloques
+*low, T1568.002 : 50 domaines différents de la liste de blocage en 5 minutes. Visible dans Grafana seulement, sans notification.*
+1. **Est-ce que je naviguais ?** Beaucoup d'onglets ouverts d'un coup suffisent. Rien à faire.
+2. **La nuit, ou sans navigateur ouvert :** regarder les noms dans le journal de Racine. Des suites de lettres au hasard (`xkqzvtr.test`) font penser à un logiciel malveillant qui cherche son serveur. Chercher alors le programme, comme pour `tunnel-dns`.
+
 ## Les alertes sur sonde elle-même
 - **SondeAveugle** : un journal ne lui arrive plus. Vérifier `systemctl --user status sonde-journal`.
 - **SondeLignesPerdues** : des lignes invalides ou de plus de 64 Kio ont été jetées. Regarder qui les écrit : une ligne géante peut servir à cacher une requête.
-- **SondeGroupesPerdus** : plus de 10 000 adresses à la fois. Une attaque très répartie, des rafales ont pu passer inaperçues.
+- **SondeGroupesPerdus** : plus de 10 000 adresses ou domaines à la fois. Une attaque très répartie, des rafales ont pu passer inaperçues.

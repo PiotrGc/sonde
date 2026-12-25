@@ -1,5 +1,5 @@
 // La veille : lire toutes les sources à la fois, passer chaque événement aux règles, afficher les détections.
-// Utilisé par : main.go. Le décodage d'une ligne est dans internal/caddy et internal/journald.
+// Utilisé par : main.go. Le décodage d'une ligne est dans internal/caddy, internal/journald et internal/racine.
 package main
 
 import (

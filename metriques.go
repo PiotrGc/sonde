@@ -2,7 +2,7 @@
 // client_golang : une dépendance pour quelques lignes). Prometheus la lit, et ses règles (prometheus/alertes.yml)
 // préviennent le téléphone par l'Alertmanager et le ntfy du homelab.
 //
-// Aucune étiquette ne vient d'un journal (ni IP, ni URI, ni nom de compte) : la page ne dévoile rien, et un attaquant
+// Aucune étiquette ne vient d'un journal (ni IP, ni URI, ni nom de compte, ni nom de domaine) : la page ne dévoile rien, et un attaquant
 // ne peut pas créer des séries sans fin dans Prometheus. L'IP se lit dans la sortie standard de Sonde.
 //
 // Le format (version 0.0.4) : https://prometheus.io/docs/instrumenting/exposition_formats/
@@ -92,7 +92,7 @@ func (v *veille) ecrireMetriques(w io.Writer) {
 		fmt.Fprintf(w, "sonde_detections_total{regle=%q,niveau=%q,technique=%q} %d\n", r.Nom, r.Niveau, techniques(r.Tags), v.detections[r.Nom])
 	}
 
-	entete("sonde_groupes_perdus_total", "counter", "Groupes (IP, services) oubliés faute de place : des rafales ont pu passer inaperçues.")
+	entete("sonde_groupes_perdus_total", "counter", "Groupes (IP, services, domaines) oubliés faute de place : des rafales ont pu passer inaperçues.")
 	fmt.Fprintf(w, "sonde_groupes_perdus_total %d\n", perdus)
 }
 

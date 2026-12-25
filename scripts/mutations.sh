@@ -12,7 +12,7 @@ problemes=0
 # muter NOM FICHIER ANCIEN NOUVEAU PAQUET
 muter() {
   cp "$2" "$2.orig"
-  n=$(grep -cF "$3" "$2")
+  n=$(grep -cF -- "$3" "$2")
   if [ "$n" != "1" ]; then echo "MOTIF INTROUVABLE ($n fois) : $1"; problemes=$((problemes + 1)); return; fi
   # Remplacement littéral, sans regex : les motifs passent par l'environnement (awk -v interpréterait les \).
   A="$3" B="$4" awk '{ a = ENVIRON["A"]; b = ENVIRON["B"]; i = index($0, a); if (i) $0 = substr($0, 1, i-1) b substr($0, i+length(a)); print }' "$2.orig" > "$2"
@@ -140,6 +140,38 @@ F=veille.go
 muter "tube suivi comme un fichier" $F 'infos.Mode()&os.ModeNamedPipe != 0' 'infos.Mode()&os.ModeSocket != 0' $M
 muter "tube dit ouvert avant qu'on y écrive" $F '			tube, err := os.Open(s.chemin)' '			s.ouverte.Store(true); tube, err := os.Open(s.chemin)' $M
 muter "source jamais dite ouverte" metriques.go 'if s.ouverte.Load() {' 'if false {' $M
+
+# ---------- V1.1 : Racine (DNS) et value_count ----------
+M=./internal/racine/
+F=internal/racine/racine.go
+muter "casse du nom gardée" $F 'strings.ToLower(strings.TrimSuffix(nom, "."))' 'strings.TrimSuffix(nom, ".")' $M
+muter "point final gardé" $F 'strings.ToLower(strings.TrimSuffix(nom, "."))' 'strings.ToLower(nom)' $M
+muter "dernière étiquette seule comme parent" $F 'i = strings.LastIndexByte(nom[:i], '"'.'"')' '_ = i' $M
+muter "heure absurde de Racine acceptée" $F '|| heure.Unix() <= 0' '' $M
+muter "ligne sans nom acceptée" $F 'if nom == "" {' 'if false {' $M
+muter "nom affiché sans échappement" $F '"%s %q %q %q %q %q"' '"%s %q %s %q %q %q"' $M
+M=./internal/regle/
+F=internal/regle/correlation.go
+muter "valeurs répétées comptées" $F 'if i := slices.Index(g.valeurs, valeur); i >= 0 {' 'if i := slices.Index(g.valeurs, valeur); false && i >= 0 {' $M
+muter "valeur revue gardée à sa première heure" $F 'g.heures = slices.Delete(g.heures, i, i+1)' 'g.heures = slices.Delete(g.heures, len(g.heures)-1, len(g.heures))' $M
+muter "valeurs gardées sans limite" $F 'g.valeurs = slices.Delete(g.valeurs, 0, 1)' 'g.valeurs = slices.Clone(g.valeurs)' $M
+muter "événement sans valeur compté" $F 'if len(textes) == 0 {' 'if false {' $M
+muter "field pas vérifié" $F 'case (y.Type == "value_count") != (y.Condition.Field != ""):' 'case false:' $M
+F=regles/question-dns-longue.yml
+muter "questions bloquées prises pour un tunnel" $F '- bloquee' '- autre' $M
+muter "noms locaux pris pour un tunnel" $F '- reservee' '- autre' $M
+muter "adresses IPv6 prises pour un tunnel" $F 'domaine: ip6.arpa' 'domaine: ip7.arpa' $M
+muter "tout ip6.arpa ignoré" $F "'^[0-9a-f](\.[0-9a-f])+\$'" "'^.'" $M
+muter "longueur de 49 acceptée" $F '{50}' '{49}' $M
+F=regles/tunnel-dns.yml
+muter "seuil du tunnel à 19" $F 'gte: 20' 'gte: 19' $M
+muter "tous les domaines comptés ensemble" $F '- domaine' '- type' $M
+muter "tunnel : noms répétés comptés" $F 'field: sous_domaine' 'field: ts' $M
+muter "tunnel : fenêtre d'une heure" $F 'timespan: 5m' 'timespan: 1h' $M
+F=regles/rafale-domaines-bloques.yml
+muter "seuil des domaines bloqués à 49" $F 'gte: 50' 'gte: 49' $M
+muter "domaines bloqués : questions comptées" $F 'field: domaine' 'field: ts' $M
+muter "domaines bloqués : appareils mélangés" $F '- client' '- code' $M
 
 echo "Mutations à revoir : $problemes"
 exit $problemes
