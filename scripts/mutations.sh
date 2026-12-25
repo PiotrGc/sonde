@@ -161,7 +161,9 @@ F=regles/question-dns-longue.yml
 muter "questions bloquées prises pour un tunnel" $F '- bloquee' '- autre' $M
 muter "noms locaux pris pour un tunnel" $F '- reservee' '- autre' $M
 muter "adresses IPv6 prises pour un tunnel" $F 'domaine: ip6.arpa' 'domaine: ip7.arpa' $M
-muter "tout ip6.arpa ignoré" $F "'^[0-9a-f](\.[0-9a-f])+\$'" "'^.'" $M
+muter "tout ip6.arpa ignoré" $F "'^[0-9a-f](\.[0-9a-f]){31}\$'" "'^.'" $M
+muter "ip6.arpa : longueur libre ignorée" $F '{31}' '+' $M
+muter "ip6.arpa : tout type de question ignoré" $F 'type: PTR' 'type: [PTR, TXT]' $M
 muter "longueur de 49 acceptée" $F '{50}' '{49}' $M
 F=regles/tunnel-dns.yml
 muter "seuil du tunnel à 19" $F 'gte: 20' 'gte: 19' $M

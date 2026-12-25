@@ -5,7 +5,8 @@ description: |
   Un sous-domaine d'au moins 50 caractères. Isolé, il ne dit rien : des CDN et des antivirus en ont. Il sert de
   brique à tunnel-dns, qui les compte ; il ne s'affiche pas seul. Deux cas sont écartés :
   - les questions que Racine n'envoie pas dehors (bloquées, noms locaux) : rien ne peut fuir par là ;
-  - la recherche du nom d'une adresse IPv6 : 32 chiffres séparés par des points sous ip6.arpa, 63 caractères.
+  - la recherche du nom d'une adresse IPv6 : une question PTR, exactement 32 chiffres séparés par des points sous
+    ip6.arpa. Un nom plus long, ou une question TXT, n'est pas une adresse : il compte.
 references:
   - https://attack.mitre.org/techniques/T1071/004/
 author: Piotr
@@ -23,8 +24,9 @@ detection:
       - bloquee
       - reservee
   filtre_ipv6_inverse:
+    type: PTR
     domaine: ip6.arpa
-    sous_domaine|re: '^[0-9a-f](\.[0-9a-f])+$'
+    sous_domaine|re: '^[0-9a-f](\.[0-9a-f]){31}$'
   condition: selection and not 1 of filtre_*
 falsepositives:
   - Tout CDN ou antivirus qui met une empreinte dans ses noms (d'où le comptage par tunnel-dns).
