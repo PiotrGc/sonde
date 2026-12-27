@@ -1,0 +1,9 @@
+{"ts":"2026-12-26T17:00:00.000Z","action":"supprime","chemin":"/home/exemple/.ssh/authorized_keys","type":"fichier","droits":"0600"}
+{"ts":"2026-12-26T17:00:07.000Z","action":"ajoute","chemin":"/home/exemple/.ssh","type":"dossier","droits":"0700"}
+{"ts":"2026-12-26T17:00:14.000Z","action":"modifie","chemin":"/home/exemple/.ssh/known_hosts","type":"fichier","champs":["contenu","taille"],"droits":"0600"}
+{"ts":"2026-12-26T17:00:21.000Z","action":"ajoute","chemin":"/home/exemple/.ssh/id_ed25519.pub","type":"fichier","droits":"0644"}
+{"ts":"2026-12-26T17:00:28.000Z","action":"modifie","chemin":"/home/exemple/.ssh/config","type":"fichier","champs":["contenu","droits"],"droits":"0644"}
+{"ts":"2026-12-26T17:00:35.000Z","action":"ajoute","chemin":"/home/exemple/.ssh/authorized_keys.ancien","type":"fichier","droits":"0600"}
+{"ts":"2026-12-26T17:00:42.000Z","action":"modifie","chemin":"/etc/ssh/ssh_config","type":"fichier","champs":["contenu"],"droits":"0644"}
+{"ts":"2026-12-26T17:00:49.000Z","action":"ajoute","chemin":"/home/exemple/notes/a\\nauthorized_keys","type":"fichier","droits":"0644"}
+{"ts":"2026-12-26T17:00:56.000Z","action":"ajoute","chemin":"/etc/ssh/sshd_config.d","type":"dossier","droits":"0700"}

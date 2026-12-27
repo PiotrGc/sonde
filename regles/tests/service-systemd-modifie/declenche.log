@@ -1,0 +1,9 @@
+{"ts":"2026-12-26T17:00:00.000Z","action":"ajoute","chemin":"/home/exemple/.config/systemd/user/maj.service","type":"fichier","droits":"0644"}
+{"ts":"2026-12-26T17:00:07.000Z","action":"ajoute","chemin":"/home/exemple/.config/systemd/user/default.target.wants/maj.service","type":"lien","droits":"0777","cible":"/home/exemple/.config/systemd/user/maj.service"}
+{"ts":"2026-12-26T17:00:14.000Z","action":"modifie","chemin":"/etc/systemd/system/sauvegarde.timer","type":"fichier","champs":["contenu"],"droits":"0644"}
+{"ts":"2026-12-26T17:00:21.000Z","action":"ajoute","chemin":"/etc/systemd/system/sshd.service.d/exec.conf","type":"fichier","droits":"0644"}
+{"ts":"2026-12-26T17:00:28.000Z","action":"ajoute","chemin":"/etc/systemd/system-generators/maj","type":"fichier","droits":"0755"}
+{"ts":"2026-12-26T17:00:35.000Z","action":"modifie","chemin":"/home/exemple/.config/systemd/user","type":"lien","champs":["type"],"droits_avant":"0755","droits":"0777","cible":"/tmp/faux"}
+{"ts":"2026-12-26T17:00:42.000Z","action":"illisible","chemin":"/home/exemple/.config/systemd/user","raison":"permission denied"}
+{"ts":"2026-12-26T17:00:49.000Z","action":"illisible","chemin":"/home/exemple/.local/share/systemd/user/maj.service","type":"fichier","droits":"0644","raison":"change pendant la lecture"}
+{"ts":"2026-12-26T17:00:56.000Z","action":"modifie","chemin":"/home/exemple/.config/systemd/user","type":"dossier","champs":["droits"],"droits_avant":"0755","droits":"0777"}

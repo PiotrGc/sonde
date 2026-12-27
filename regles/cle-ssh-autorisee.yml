@@ -1,0 +1,36 @@
+title: Accès SSH modifié (clés autorisées ou réglages du serveur)
+id: fb16e8ad-c965-4034-8d86-ad766a066896
+status: test
+description: |
+  Le fichier des clés autorisées, ou la configuration du serveur SSH, a changé. Ajouter sa clé est une façon simple de
+  revenir quand on veut, sans mot de passe. Deux détours sont vus aussi :
+  - tout le dossier .ssh remplacé par un lien : le Gardien ne suit pas les liens, il ne parlerait que du dossier ;
+  - un fichier rendu illisible (plus de 1 Gio, réécrit sans arrêt), qui cacherait son changement.
+  Une suppression ne donne aucun accès : elle ne compte pas. Un nouveau dossier vide non plus.
+references:
+  - https://attack.mitre.org/techniques/T1098/004/
+author: Piotr
+date: 2026-12-27
+tags:
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1098.004
+logsource:
+  product: gardien
+detection:
+  selection:
+    action:
+      - ajoute
+      - modifie
+      - illisible
+    # .ssh lui-même, authorized_keys et authorized_keys2, sshd_config et ce que contient sshd_config.d.
+    chemin|re: '/(\.ssh(/authorized_keys2?)?|ssh/sshd_config(\.d(/.+)?)?)$'
+  filtre_nouveau_dossier:
+    action: ajoute
+    type: dossier
+  condition: selection and not filtre_nouveau_dossier
+falsepositives:
+  - Moi, quand j'ajoute la clé d'un nouvel appareil (refaire ensuite la référence du Gardien).
+  - Le Gardien relancé - il redit tout ce qui diffère encore de sa référence.
+  - Un fichier que mon compte ne peut pas lire, resté dans la liste du Gardien (redit à chaque lancement).
+level: high

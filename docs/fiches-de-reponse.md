@@ -70,7 +70,26 @@ Sur ce homelab, rien n'est ouvert sur Internet : une attaque par Caddy vient for
 1. **Est-ce que je naviguais ?** Beaucoup d'onglets ouverts d'un coup suffisent. Rien à faire.
 2. **La nuit, ou sans navigateur ouvert :** regarder les noms dans le journal de Racine. Des suites de lettres au hasard (`xkqzvtr.test`) font penser à un logiciel malveillant qui cherche son serveur. Chercher alors le programme, comme pour `tunnel-dns`.
 
+## cle-ssh-autorisee
+*high, T1098.004 : `authorized_keys`, le dossier `.ssh` ou la configuration du serveur SSH ont changé.*
+1. **Est-ce moi**, en ajoutant un appareil ? Alors refaire la référence du Gardien, sinon l'alerte revient à chacun de ses démarrages.
+2. Sinon, **garder une copie** du fichier (`cp ~/.ssh/authorized_keys ~/preuve-ssh`), puis retirer la clé inconnue. La fin de la ligne dit souvent à qui elle est. Une clé peut limiter ou lancer une commande (`command="…"`) : tout lire.
+3. **Quelqu'un est-il entré ?** `last`, puis `journalctl -u sshd --since -7d | grep Accepted`. Si oui, le PC est compromis : le couper du réseau.
+4. **`type="lien"` ou `illisible`** : personne ne fait ça par accident. Regarder la cible (`ls -la ~/.ssh`) avant de toucher à quoi que ce soit.
+
+## service-systemd-modifie
+*medium, T1543.002 : un service, une minuterie ou un lien d'activation ajouté ou modifié.*
+1. **Une installation ou une mise à jour à cette heure-là ?** `/var/log/pacman.log`, ou un `systemctl enable` de ma part.
+2. Sinon, lire ce qu'il lance : `systemctl cat <nom>` (`systemctl --user cat <nom>` pour ma session), surtout les lignes `Exec`. Un programme dans `/tmp`, un nom qui imite un vrai service, une commande encodée : suspect.
+3. **L'arrêter sans l'effacer :** `systemctl disable --now <nom>`, puis garder le fichier et le programme pour comprendre.
+
+## config-shell-modifiee
+*medium, T1546.004 : un fichier que le shell exécute à chaque terminal a changé.*
+1. **Est-ce moi**, ou un installateur (rustup, nvm) que je viens de lancer ?
+2. Sinon, **ne pas ouvrir de nouveau terminal** : il exécuterait la ligne ajoutée. Lire le fichier dans celui déjà ouvert, avec `cat -v`, qui montre les caractères cachés.
+3. Chercher un `alias sudo`, une fonction `sudo`, un `PATH` modifié, un `curl … | sh`. Si `sudo` était détourné, le mot de passe est à changer, depuis un autre appareil ou un compte sain.
+
 ## Les alertes sur sonde elle-même
-- **SondeAveugle** : un journal ne lui arrive plus. Vérifier `systemctl --user status sonde-journal`.
+- **SondeAveugle** : un journal ne lui arrive plus. Vérifier `systemctl --user status sonde-journal` (ou, pour `gardien`, le service qui remplit son tube).
 - **SondeLignesPerdues** : des lignes invalides ou de plus de 64 Kio ont été jetées. Regarder qui les écrit : une ligne géante peut servir à cacher une requête.
 - **SondeGroupesPerdus** : plus de 10 000 adresses ou domaines à la fois. Une attaque très répartie, des rafales ont pu passer inaperçues.

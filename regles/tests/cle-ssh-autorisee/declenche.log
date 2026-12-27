@@ -1,0 +1,10 @@
+{"ts":"2026-12-26T17:00:00.000Z","action":"modifie","chemin":"/home/exemple/.ssh/authorized_keys","type":"fichier","champs":["contenu","taille"],"droits":"0600"}
+{"ts":"2026-12-26T17:00:07.000Z","action":"ajoute","chemin":"/home/exemple/.ssh/authorized_keys","type":"fichier","droits":"0600"}
+{"ts":"2026-12-26T17:00:14.000Z","action":"ajoute","chemin":"/home/exemple/.ssh/authorized_keys2","type":"lien","droits":"0777","cible":"/tmp/cles"}
+{"ts":"2026-12-26T17:00:21.000Z","action":"modifie","chemin":"/home/exemple/.ssh","type":"lien","champs":["type"],"droits_avant":"0700","droits":"0777","cible":"/tmp/faux-ssh"}
+{"ts":"2026-12-26T17:00:28.000Z","action":"modifie","chemin":"/home/exemple/.ssh","type":"dossier","champs":["droits"],"droits_avant":"0700","droits":"0777"}
+{"ts":"2026-12-26T17:00:35.000Z","action":"illisible","chemin":"/home/exemple/.ssh/authorized_keys","type":"fichier","droits":"0600","raison":"trop gros pour être lu"}
+{"ts":"2026-12-26T17:00:42.000Z","action":"illisible","chemin":"/home/exemple/.ssh","raison":"permission denied"}
+{"ts":"2026-12-26T17:00:49.000Z","action":"modifie","chemin":"/root/.ssh/authorized_keys","type":"fichier","champs":["contenu","taille"],"droits":"0600"}
+{"ts":"2026-12-26T17:00:56.000Z","action":"modifie","chemin":"/etc/ssh/sshd_config","type":"fichier","champs":["contenu"],"droits":"0644"}
+{"ts":"2026-12-26T17:01:03.000Z","action":"ajoute","chemin":"/etc/ssh/sshd_config.d/10-acces.conf","type":"fichier","droits":"0644"}

@@ -2,7 +2,7 @@
 // client_golang : une dépendance pour quelques lignes). Prometheus la lit, et ses règles (prometheus/alertes.yml)
 // préviennent le téléphone par l'Alertmanager et le ntfy du homelab.
 //
-// Aucune étiquette ne vient d'un journal (ni IP, ni URI, ni nom de compte, ni nom de domaine) : la page ne dévoile rien, et un attaquant
+// Aucune étiquette ne vient d'un journal (ni IP, ni URI, ni nom de compte, ni nom de domaine, ni chemin) : la page ne dévoile rien, et un attaquant
 // ne peut pas créer des séries sans fin dans Prometheus. L'IP se lit dans la sortie standard de Sonde.
 //
 // Le format (version 0.0.4) : https://prometheus.io/docs/instrumenting/exposition_formats/

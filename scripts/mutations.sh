@@ -175,5 +175,40 @@ muter "seuil des domaines bloqués à 49" $F 'gte: 50' 'gte: 49' $M
 muter "domaines bloqués : questions comptées" $F 'field: domaine' 'field: ts' $M
 muter "domaines bloqués : appareils mélangés" $F '- client' '- code' $M
 
+# ---------- V1.2 : le Gardien (fichiers sensibles) ----------
+M=./internal/gardien/
+F=internal/gardien/gardien.go
+muter "action inconnue acceptée" $F '!slices.Contains(actions, action)' '!slices.Contains(actions, action) && action == ""' $M
+muter "ligne sans chemin acceptée" $F 'chemin == "" {' 'false && chemin == "" {' $M
+muter "heure absurde du Gardien acceptée" $F '|| heure.Unix() <= 0' '' $M
+muter "chemin affiché sans échappement" $F '"%s %q %q"' '"%s %q %s"' $M
+muter "cible affichée sans échappement" $F 'fmt.Fprintf(&b, " %s=%q", champ, v)' 'fmt.Fprintf(&b, " %s=%s", champ, v)' $M
+M=./internal/regle/
+for F in regles/cle-ssh-autorisee.yml regles/service-systemd-modifie.yml regles/config-shell-modifiee.yml; do
+  muter "$F : ajout ignoré" $F '      - ajoute' '      - supprime' $M
+  muter "$F : modification ignorée" $F '- modifie' '- autre' $M
+  muter "$F : illisible ignoré" $F '- illisible' '- autre' $M
+  muter "$F : nouveau dossier vide signalé" $F 'type: dossier' 'type: autre' $M
+  muter "$F : dossier modifié ou lien ajouté ignorés" $F '    action: ajoute' '    action: [ajoute, modifie, illisible]' $M
+done
+F=regles/cle-ssh-autorisee.yml
+muter "ssh : dossier .ssh ignoré" $F '(/authorized_keys2?)?|' '/authorized_keys2?|' $M
+muter "ssh : authorized_keys2 ignoré" $F 'keys2?' 'keys' $M
+muter "ssh : fin du chemin libre" $F ")?)\$'" ")?)'" $M
+muter "ssh : sshd_config.d ignoré" $F '(\.d(/.+)?)?' '' $M
+F=regles/service-systemd-modifie.yml
+muter "systemd : services utilisateur ignorés" $F '(system|user)' '(system)' $M
+muter "systemd : générateurs ignorés" $F '(-generators)?' '' $M
+muter "systemd : dossier remplacé ignoré" $F '(/|$)' '/' $M
+muter "systemd : début de nom suffisant" $F "(/|\$)'" "'" $M
+F=regles/config-shell-modifiee.yml
+for f in .bashrc .bash_profile .bash_login .bash_logout .profile .zshenv .zprofile .zshrc .zlogin .zlogout; do
+  muter "shell : $f ignoré" $F "      - /$f" '      - /autre' $M
+done
+for f in /etc/profile /etc/bash /etc/zsh /fish/config.fish /fish/conf.d /fish/functions; do
+  muter "shell : $f ignoré" $F "      - $f" '      - /autre' $M
+done
+muter "shell : chemin système cherché partout" $F 'chemin|startswith' 'chemin|contains' $M
+
 echo "Mutations à revoir : $problemes"
 exit $problemes

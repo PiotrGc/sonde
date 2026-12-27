@@ -1,6 +1,6 @@
-// Sonde : un mini-SIEM pour le homelab. Il lit les journaux (Caddy, journald, Racine), applique des règles au format
-// Sigma et alerte. Il lit le journal d'accès de Caddy, le journal système et celui du résolveur DNS, seuls ou tous à
-// la fois, et affiche chaque ligne, ou, avec -regles, seulement celles qui déclenchent une règle. Avec -metriques, il
+// Sonde : un mini-SIEM pour le homelab. Il lit les journaux (Caddy, journald, Racine, le Gardien), applique des règles au format
+// Sigma et alerte. Il lit le journal d'accès de Caddy, le journal système, celui du résolveur DNS et celui des
+// fichiers sensibles qui changent, seuls ou tous à la fois, et affiche chaque ligne, ou, avec -regles, seulement celles qui déclenchent une règle. Avec -metriques, il
 // compte aussi ses détections pour Prometheus, qui envoie les alertes.
 package main
 
@@ -15,19 +15,21 @@ import (
 	"syscall"
 
 	"github.com/PiotrGc/sonde/internal/caddy"
+	"github.com/PiotrGc/sonde/internal/gardien"
 	"github.com/PiotrGc/sonde/internal/journald"
 	"github.com/PiotrGc/sonde/internal/racine"
 	"github.com/PiotrGc/sonde/internal/regle"
 )
 
 // version est affichée par « sonde -version ». Elle suit les versions du plan (V0.1 → 0.1.0).
-const version = "1.1.0"
+const version = "1.2.0"
 
 func main() {
 	afficherVersion := flag.Bool("version", false, "affiche la version et quitte")
 	cheminCaddy := flag.String("caddy", "", "journal d'accès de Caddy (JSON, une ligne par requête) à lire ; « - » : l'entrée standard")
 	cheminJournald := flag.String("journald", "", "sortie de « journalctl -a -o json » à lire : un fichier, un tube nommé (mkfifo), ou « - » pour l'entrée standard")
 	cheminRacine := flag.String("racine", "", "avec -regles : journal de Racine, le résolveur DNS (JSON, une ligne par question) à lire ; « - » : l'entrée standard")
+	cheminGardien := flag.String("gardien", "", "journal du Gardien (JSON, une ligne par fichier changé) à lire : un fichier, un tube nommé, ou « - » pour l'entrée standard")
 	suivre := flag.Bool("suivre", false, "continuer à lire ce qui arrive, comme « tail -F » (Ctrl+C pour arrêter)")
 	dossierRegles := flag.String("regles", "", "dossier de règles Sigma (*.yml) ; n'affiche que les détections")
 	adresseMetriques := flag.String("metriques", "", "avec -suivre et -regles : servir /metrics (Prometheus) sur cette adresse locale ou privée, par exemple 127.0.0.1:9102")
@@ -46,6 +48,9 @@ func main() {
 	}
 	if *cheminRacine != "" {
 		v.sources = append(v.sources, nouvelleSource("racine", *cheminRacine, racine.Decoder, racine.Resume))
+	}
+	if *cheminGardien != "" {
+		v.sources = append(v.sources, nouvelleSource("gardien", *cheminGardien, gardien.Decoder, gardien.Resume))
 	}
 	entreeStandard := 0
 	for _, s := range v.sources {

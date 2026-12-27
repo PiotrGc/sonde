@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/PiotrGc/sonde/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PiotrGc/sonde/actions/workflows/ci.yml)
 
-Un mini-SIEM pour mon [homelab](https://github.com/PiotrGc/homelab). Il lit les journaux d'accès de Caddy, le journal système (journald) et celui de [Racine](https://github.com/PiotrGc/racine), mon résolveur DNS, repère les comportements suspects avec des règles au format [Sigma](https://github.com/SigmaHQ/sigma-specification) taguées [MITRE ATT&CK](https://attack.mitre.org/), et m'alerte sur mon téléphone par l'Alertmanager et le ntfy du homelab. Écrit en Go, avec une seule dépendance hors de la bibliothèque standard : [go.yaml.in/yaml/v3](https://github.com/yaml/go-yaml), pour lire les règles.
+Un mini-SIEM pour mon [homelab](https://github.com/PiotrGc/homelab). Il lit les journaux d'accès de Caddy, le journal système (journald), celui de [Racine](https://github.com/PiotrGc/racine), mon résolveur DNS, et celui du [Gardien](https://github.com/PiotrGc/gardien), qui dit quand un fichier sensible change. Il repère les comportements suspects avec des règles au format [Sigma](https://github.com/SigmaHQ/sigma-specification) taguées [MITRE ATT&CK](https://attack.mitre.org/), et m'alerte sur mon téléphone par l'Alertmanager et le ntfy du homelab. Écrit en Go, avec une seule dépendance hors de la bibliothèque standard : [go.yaml.in/yaml/v3](https://github.com/yaml/go-yaml), pour lire les règles.
 
 sonde est **en lecture seule** : il lit des journaux, il n'agit jamais (pas de bannissement d'IP). Un outil qui avale des données écrites par n'importe qui sur Internet ne doit pas avoir le pouvoir de toucher au système.
 
@@ -11,6 +11,7 @@ flowchart LR
     caddy["Journal de Caddy<br/>(JSON, lecture seule)"] --> sonde
     journald["journald<br/>(lecture seule)"] --> sonde
     racine["Journal de Racine<br/>(DNS, lecture seule)"] --> sonde
+    gardien["Journal du Gardien<br/>(fichiers changés, lecture seule)"] --> sonde
     regles["Règles Sigma<br/>+ ATT&CK"] --> sonde["sonde<br/>Go"]
     sonde -- "/metrics" --> prom["Prometheus"]
     prom --> am["Alertmanager"] --> ntfy["ntfy<br/>téléphone"]
@@ -43,6 +44,9 @@ Et pour chaque règle, une [fiche de réponse](docs/fiches-de-reponse.md) dit qu
 | journald | service qui redémarre en boucle | aucune (disponibilité) |
 | Racine | tunnel DNS : des données cachées dans des noms de domaine | T1071.004 |
 | Racine | rafale de domaines bloqués | T1568.002 |
+| Gardien | clés SSH autorisées ou serveur SSH modifiés | T1098.004 |
+| Gardien | service systemd ajouté ou modifié | T1543.002 |
+| Gardien | configuration du shell modifiée | T1546.004 |
 
 ## État
 - [x] **V0.0** : le dépôt, `sonde -version`, le format commun des événements et ses tests.
@@ -57,9 +61,10 @@ Et pour chaque règle, une [fiche de réponse](docs/fiches-de-reponse.md) dit qu
 - [x] **V1.0** : la vitrine : les fiches de réponse, ce README
 
 - [x] **V1.1** : lire le journal de [Racine](https://github.com/PiotrGc/racine) (DNS) ; un tunnel DNS et une rafale de domaines bloqués, avec la corrélation `value_count`
+- [x] **V1.2** : lire le journal du [Gardien](https://github.com/PiotrGc/gardien) (fichiers sensibles) ; clés SSH, services systemd et configuration du shell
 
 ## Les règles
-Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https://github.com/SigmaHQ/sigma-specification). Les champs sont ceux du journal lu : pour Caddy, en chemin pointé (`request.uri`, `request.headers.User-Agent`, `status`) ; pour journald, ceux de `journalctl -o json` (`MESSAGE`, `SYSLOG_IDENTIFIER`, `UNIT`) ; pour Racine, ceux de son journal (`nom`, `type`, `resultat`), plus deux que sonde calcule, `domaine` et `sous_domaine`.
+Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https://github.com/SigmaHQ/sigma-specification). Les champs sont ceux du journal lu : pour Caddy, en chemin pointé (`request.uri`, `request.headers.User-Agent`, `status`) ; pour journald, ceux de `journalctl -o json` (`MESSAGE`, `SYSLOG_IDENTIFIER`, `UNIT`) ; pour Racine, ceux de son journal (`nom`, `type`, `resultat`), plus deux que sonde calcule, `domaine` et `sous_domaine` ; pour le Gardien, ceux de son journal (`action`, `chemin`, `type`).
 
 | Règle | Niveau | ATT&CK |
 |---|---|---|
@@ -77,6 +82,9 @@ Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https:/
 | `tunnel-dns` : 20 longs sous-domaines différents sous un même domaine en 5 min | high | T1071.004 |
 | `rafale-domaines-bloques` : 50 domaines bloqués différents en 5 min pour le même appareil | low | T1568.002 |
 | `question-dns-longue`, `domaine-bloque` : comptées par ces deux règles, jamais affichées seules | informational | T1071.004, T1568.002 |
+| `cle-ssh-autorisee` : `authorized_keys`, le dossier `.ssh`, `sshd_config` | high | T1098.004 |
+| `service-systemd-modifie` : tout changement dans un dossier de services, générateurs compris | medium | T1543.002 |
+| `config-shell-modifiee` : `.bashrc`, `.zshrc`, `/etc/profile.d/`, fish… | medium | T1546.004 |
 
 Une panne n'est pas une attaque : une règle sans technique ATT&CK doit porter le tag `sonde.disponibilite`, sinon elle est refusée.
 
@@ -138,6 +146,19 @@ Presque tout programme commence par une question DNS, y compris un logiciel malv
 
 **Ce que ces règles ne voient pas :** un tunnel lent (moins de 20 noms en 5 minutes), aux noms courts, réparti sur beaucoup de domaines, ou caché dans une zone `ip6.arpa` sous la forme d'adresses ; des données reçues par les réponses, que le journal ne contient pas ; et un programme qui n'utilise pas Racine (DNS chiffré du navigateur, autre serveur DNS).
 
+## Lire le journal du Gardien (fichiers)
+```sh
+./sonde -gardien /chemin/gardien.log -suivre -regles regles
+```
+Un attaquant qui veut revenir laisse presque toujours une trace dans un fichier : une clé SSH, un service, une ligne dans `.bashrc`. Le Gardien voit le changement, sonde dit s'il compte.
+- **Ajouté, modifié ou illisible** déclenche ; supprimé, non : effacer une clé ne donne d'accès à personne.
+- **Pourquoi « illisible » compte sur ces chemins :** gonfler un fichier à plus de 1 Gio, ou le réécrire sans arrêt, empêche le Gardien de le comparer. Le changement passerait sinon inaperçu. Il n'y a pas de règle « illisible » pour tous les fichiers : ceux que mon compte n'a jamais pu lire sont redits à chaque lancement.
+- **Le dossier compte autant que le fichier :** le Gardien ne suit pas les liens. Si tout `.ssh` est remplacé par un lien, il ne parle que de `.ssh`, jamais de `authorized_keys`.
+- **Une ligne à l'action inconnue est invalide**, donc comptée et signalée, au lieu d'être ignorée en silence.
+- **Après un changement voulu, refaire la référence du Gardien** : relancé, il redit tout ce qui en diffère encore, et sonde alerte de nouveau.
+
+**Ce que ces règles ne voient pas :** ce qui n'est pas dans la liste du Gardien ; les autres façons de rester sur un PC (`~/.ssh/rc`, `cron`, `autostart`, modules PAM) ; **qui** a changé le fichier, le journal ne le dit pas ; et un attaquant qui a déjà mon compte peut arrêter le Gardien ou écrire dans le tube.
+
 ## Métriques et alertes
 ```sh
 journalctl -a -f -n 0 -o json --output-fields=MESSAGE,MESSAGE_ID,SYSLOG_IDENTIFIER,UNIT,USER_UNIT,_SYSTEMD_UNIT,_PID,_UID | ./sonde -journald - -suivre -regles regles -metriques 127.0.0.1:9102
@@ -152,7 +173,7 @@ curl http://127.0.0.1:9102/metrics
 | `sonde_groupes_perdus_total` | les IP et domaines oubliés faute de place |
 | `sonde_info{version}` | la version |
 
-- **Aucune donnée des journaux dans les étiquettes** : ni IP, ni URI, ni compte, ni nom de domaine. L'alerte donne la règle ; l'IP se lit dans la sortie de sonde.
+- **Aucune donnée des journaux dans les étiquettes** : ni IP, ni URI, ni compte, ni nom de domaine, ni chemin. L'alerte donne la règle ; l'IP se lit dans la sortie de sonde.
 - **Une adresse locale ou privée seulement** : la page n'a pas de mot de passe, donc `:9102` et `0.0.0.0:9102` sont refusés.
 - **Seulement le neuf** : avec `-metriques`, sonde part de la fin du fichier. Un redémarrage ne renvoie pas les vieilles alertes, mais ce qui est écrit pendant l'arrêt n'est pas vu.
 
@@ -166,9 +187,17 @@ Publiée sur GHCR à chaque étiquette `v*` : `ghcr.io/piotrgc/sonde`. Elle part
 mkdir -m 755 journaux && touch journaux/acces.log && mkfifo -m 644 journaux/journald
 journalctl -a -f -n 0 -o json --output-fields=MESSAGE,MESSAGE_ID,SYSLOG_IDENTIFIER,UNIT,USER_UNIT,_SYSTEMD_UNIT,_PID,_UID > journaux/journald &
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges -v "$PWD/journaux:/journaux:ro" \
-  ghcr.io/piotrgc/sonde:v1.1.0 -caddy /journaux/acces.log -journald /journaux/journald -suivre -regles /regles
+  ghcr.io/piotrgc/sonde:v1.2.0 -caddy /journaux/acces.log -journald /journaux/journald -suivre -regles /regles
 ```
 Pour lire aussi Racine, monter **le dossier** de son journal en lecture seule, pas le fichier : à la rotation, un fichier monté seul resterait l'ancien. Le journal n'est lisible que par le compte 65534, celui de sonde. Il doit exister quand sonde démarre, sinon sonde s'arrête en erreur.
+
+Le journal du Gardien est à mon compte et en 0600 : sonde, sous un autre compte, ne peut pas l'ouvrir, et l'ouvrir à tous dirait à chacun quels fichiers sont surveillés. Il prend donc le même chemin que journald, un tube nommé rempli par mon compte :
+```sh
+mkfifo -m 644 journaux/gardien
+tail -n 0 -F /chemin/gardien.log > journaux/gardien &     # -F suit le fichier par son nom, rotation comprise
+# et pour sonde : -gardien /journaux/gardien
+```
+Ce qui est écrit pendant que sonde est arrêté n'est pas renvoyé (`-n 0`), comme pour journald ; `gardien -comparer` le montre toujours.
 
 Tant que personne n'écrit dans le tube, `sonde_source_ouverte{source="journald"}` vaut 0, et l'alerte `SondeAveugle` part au bout de 2 minutes.
 
@@ -203,6 +232,10 @@ docker compose -f essai/compose.yaml down -v        # tout arrêter
 Pour le DNS, `regles/tests/` suffit : un fichier qui sort par morceaux au milieu d'une navigation ordinaire.
 ```sh
 ./sonde -racine regles/tests/tunnel-dns/declenche.log -regles regles   # 212 questions → une alerte
+```
+Pour les fichiers :
+```sh
+./sonde -gardien regles/tests/cle-ssh-autorisee/declenche.log -regles regles   # 10 changements → 10 détections
 ```
 Chaque accès sort sur une ligne (heure, IP, méthode, URI, statut, user-agent), chaque entrée de journald aussi (heure, programme, unité, message), textes entre guillemets et échappés : `"/\x1b[31mrouge"` au lieu d'un terminal qui passe au rouge. Le bilan (lignes lues, invalides, trop longues, ignorées, puis détections et groupes perdus) sort sur la sortie d'erreur.
 

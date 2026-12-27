@@ -13,6 +13,7 @@ import (
 
 	"github.com/PiotrGc/sonde/internal/caddy"
 	"github.com/PiotrGc/sonde/internal/evenement"
+	"github.com/PiotrGc/sonde/internal/gardien"
 	"github.com/PiotrGc/sonde/internal/journald"
 	"github.com/PiotrGc/sonde/internal/racine"
 )
@@ -91,7 +92,7 @@ func essayerRafale(t *testing.T, n int) {
 // Une ligne qui ne se décode pas fait échouer le test : un journal d'exemple doit être propre.
 func lireJournal(t *testing.T, source, chemin string) []evenement.Evenement {
 	t.Helper()
-	decoder := map[string]func([]byte) (evenement.Evenement, error){"caddy": caddy.Decoder, "journald": journald.Decoder, "racine": racine.Decoder}[source]
+	decoder := map[string]func([]byte) (evenement.Evenement, error){"caddy": caddy.Decoder, "journald": journald.Decoder, "racine": racine.Decoder, "gardien": gardien.Decoder}[source]
 	if decoder == nil {
 		t.Fatalf("source %q : pas de décodeur dans ce test", source)
 	}

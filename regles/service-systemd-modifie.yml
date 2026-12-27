@@ -1,0 +1,35 @@
+title: Service systemd ajouté ou modifié
+id: 5523b504-9f9a-4673-a441-3282817386ee
+status: test
+description: |
+  Un fichier a changé dans un dossier de services, du système ou de ma session. systemd lance ces fichiers tout seul, au
+  démarrage ou à heure fixe : c'est un bon endroit où s'installer. Tout le dossier compte : services, minuteries (timer),
+  liens d'activation (*.wants), compléments (*.service.d) et générateurs. Le dossier remplacé par un lien aussi.
+  Une suppression ne lance rien : elle ne compte pas. Un nouveau dossier vide non plus.
+references:
+  - https://attack.mitre.org/techniques/T1543/002/
+author: Piotr
+date: 2026-12-27
+tags:
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1543.002
+logsource:
+  product: gardien
+detection:
+  selection:
+    action:
+      - ajoute
+      - modifie
+      - illisible
+    chemin|re: '/systemd/(system|user)(-generators)?(/|$)'
+  filtre_nouveau_dossier:
+    action: ajoute
+    type: dossier
+  condition: selection and not filtre_nouveau_dossier
+falsepositives:
+  - Moi, quand j'installe ou active un service (systemctl enable crée un lien).
+  - Une mise à jour ou un logiciel installé qui active son service.
+  - Le fichier temporaire d'un éditeur de texte ouvert dans ce dossier.
+  - Le Gardien relancé - il redit tout ce qui diffère encore de sa référence.
+level: medium

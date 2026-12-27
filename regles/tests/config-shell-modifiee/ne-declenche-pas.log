@@ -1,0 +1,9 @@
+{"ts":"2026-12-26T17:00:00.000Z","action":"supprime","chemin":"/home/exemple/.bashrc","type":"fichier","droits":"0644"}
+{"ts":"2026-12-26T17:00:07.000Z","action":"ajoute","chemin":"/home/exemple/.bashrc.ancien","type":"fichier","droits":"0644"}
+{"ts":"2026-12-26T17:00:14.000Z","action":"modifie","chemin":"/home/exemple/.bash_history","type":"fichier","champs":["contenu","taille"],"droits":"0600"}
+{"ts":"2026-12-26T17:00:21.000Z","action":"modifie","chemin":"/home/exemple/.zsh_history","type":"fichier","champs":["contenu","taille"],"droits":"0600"}
+{"ts":"2026-12-26T17:00:28.000Z","action":"ajoute","chemin":"/home/exemple/.config/fish/conf.d","type":"dossier","droits":"0700"}
+{"ts":"2026-12-26T17:00:35.000Z","action":"modifie","chemin":"/home/exemple/.config/fish/fish_variables","type":"fichier","champs":["contenu"],"droits":"0644"}
+{"ts":"2026-12-26T17:00:42.000Z","action":"modifie","chemin":"/etc/hosts","type":"fichier","champs":["contenu"],"droits":"0644"}
+{"ts":"2026-12-26T17:00:49.000Z","action":"modifie","chemin":"/home/exemple/.gitconfig","type":"fichier","champs":["contenu"],"droits":"0644"}
+{"ts":"2026-12-26T17:00:56.000Z","action":"ajoute","chemin":"/srv/sauvegarde/etc/profile.d/maj.sh","type":"fichier","droits":"0644"}

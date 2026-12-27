@@ -1,0 +1,56 @@
+title: Configuration du shell modifiée
+id: 78c41246-62cc-4183-acee-7abd54e1eded
+status: test
+description: |
+  Un fichier que bash, zsh ou fish exécute à chaque ouverture (ou fermeture) d'un terminal a changé. Une ligne ajoutée
+  là s'exécute avec mes droits, sans rien d'inhabituel à voir : elle peut remplacer sudo par un faux qui vole le mot de
+  passe. Une suppression n'exécute rien : elle ne compte pas. Un nouveau dossier vide non plus.
+references:
+  - https://attack.mitre.org/techniques/T1546/004/
+author: Piotr
+date: 2026-12-27
+tags:
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1546.004
+logsource:
+  product: gardien
+detection:
+  selection_action:
+    action:
+      - ajoute
+      - modifie
+      - illisible
+  selection_compte:
+    chemin|endswith:
+      - /.bashrc
+      - /.bash_profile
+      - /.bash_login
+      - /.bash_logout
+      - /.profile
+      - /.zshenv
+      - /.zprofile
+      - /.zshrc
+      - /.zlogin
+      - /.zlogout
+  selection_systeme:
+    # /etc/profile, /etc/profile.d/, /etc/bash.bashrc, /etc/bashrc, /etc/zsh/, /etc/zshrc...
+    chemin|startswith:
+      - /etc/profile
+      - /etc/bash
+      - /etc/zsh
+  selection_fish:
+    chemin|contains:
+      - /fish/config.fish
+      - /fish/conf.d
+      - /fish/functions
+  filtre_nouveau_dossier:
+    action: ajoute
+    type: dossier
+  condition: selection_action and (selection_compte or selection_systeme or selection_fish) and not filtre_nouveau_dossier
+falsepositives:
+  - Moi, quand je règle mon terminal (refaire ensuite la référence du Gardien).
+  - Un installateur qui ajoute sa ligne (nvm, rustup, conda).
+  - Une mise à jour du système qui touche /etc/profile.d.
+  - Le Gardien relancé - il redit tout ce qui diffère encore de sa référence.
+level: medium

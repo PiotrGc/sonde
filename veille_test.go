@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/PiotrGc/sonde/internal/caddy"
+	"github.com/PiotrGc/sonde/internal/gardien"
 	"github.com/PiotrGc/sonde/internal/journald"
 	"github.com/PiotrGc/sonde/internal/racine"
 	"github.com/PiotrGc/sonde/internal/regle"
@@ -84,6 +85,28 @@ func TestViePrivee(t *testing.T) {
 	for _, interdit := range []string{".test", "example.org", "192.0.2.10"} {
 		if strings.Contains(b.String(), interdit) {
 			t.Errorf("la page ou le bilan contient %q", interdit)
+		}
+	}
+}
+
+// TestCheminsPasDansLaPage : un chemin, choisi par qui crée un fichier, va dans la sortie, jamais dans /metrics.
+func TestCheminsPasDansLaPage(t *testing.T) {
+	v, sortie := nouvelleVeille(t, "", "", nil)
+	v.sources = append(v.sources, nouvelleSource("gardien", "regles/tests/cle-ssh-autorisee/declenche.log", gardien.Decoder, gardien.Resume))
+	if err := v.lire(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(sortie.String(), "/.ssh/authorized_keys\""); n != 4 {
+		t.Errorf("%d détections sur authorized_keys affichées, attendu 4 :\n%s", n, sortie)
+	}
+	var b bytes.Buffer
+	v.ecrireMetriques(&b)
+	if !strings.Contains(b.String(), `sonde_detections_total{regle="cle-ssh-autorisee",niveau="high",technique="T1098.004"} 10`+"\n") {
+		t.Errorf("détections mal comptées :\n%s", &b)
+	}
+	for _, interdit := range []string{"/home", "/etc", "authorized_keys"} {
+		if strings.Contains(b.String(), interdit) {
+			t.Errorf("la page contient %q", interdit)
 		}
 	}
 }
