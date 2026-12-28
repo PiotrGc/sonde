@@ -1,0 +1,6 @@
+{"ts":"2026-12-28T17:00:00.000Z","action":"ajoute","chemin":"/home/exemple/.config/autostart/maj.desktop","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:00:07.000Z","action":"modifie","chemin":"/etc/xdg/autostart/exemple.desktop","type":"fichier","champs":["contenu","taille"],"droits":"0644"}
+{"ts":"2026-12-28T17:00:14.000Z","action":"ajoute","chemin":"/home/exemple/.config/autostart/outil.desktop","type":"lien","droits":"0777","cible":"/tmp/outil.desktop"}
+{"ts":"2026-12-28T17:00:21.000Z","action":"illisible","chemin":"/home/exemple/.config/autostart/gros.desktop","type":"fichier","droits":"0644","raison":"trop gros pour être lu"}
+{"ts":"2026-12-28T17:00:28.000Z","action":"modifie","chemin":"/home/exemple/.config/autostart","type":"lien","champs":["type"],"droits":"0777","droits_avant":"0755","cible":"/tmp/faux"}
+{"ts":"2026-12-28T17:00:35.000Z","action":"modifie","chemin":"/home/exemple/.config/autostart","type":"dossier","champs":["droits"],"droits_avant":"0755","droits":"0777"}

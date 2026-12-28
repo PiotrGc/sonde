@@ -91,10 +91,29 @@ Sur ce homelab, rien n'est ouvert sur Internet : une attaque par Caddy vient for
 3. **L'arrêter sans l'effacer :** `systemctl disable --now <nom>`, puis garder le fichier et le programme pour comprendre.
 
 ## config-shell-modifiee
-*medium, T1546.004 : un fichier que le shell exécute à chaque terminal a changé.*
+*medium, T1546.004 : un fichier que le shell exécute à chaque terminal, ou sshd à chaque connexion (`~/.ssh/rc`), a changé.*
 1. **Est-ce moi**, ou un installateur (rustup, nvm) que je viens de lancer ?
 2. Sinon, **ne pas ouvrir de nouveau terminal** : il exécuterait la ligne ajoutée. Lire le fichier dans celui déjà ouvert, avec `cat -v`, qui montre les caractères cachés.
 3. Chercher un `alias sudo`, une fonction `sudo`, un `PATH` modifié, un `curl … | sh`. Si `sudo` était détourné, le mot de passe est à changer, depuis un autre appareil ou un compte sain.
+
+## tache-cron-modifiee
+*medium, T1053.003 : `/etc/crontab`, un dossier `/etc/cron.*` ou la table d'un compte a changé.*
+1. **Une installation ou une mise à jour à cette heure-là ?** `/var/log/pacman.log`, puis `pacman -Qo <fichier>` : un fichier qui n'appartient à aucun paquet a été posé à la main.
+2. Sinon, lire la commande lancée et l'heure prévue. Un programme dans `/tmp`, un `curl … | sh`, une suite en base64 : suspect. Les tâches des comptes : `sudo ls -la /var/spool/cron`.
+3. **Déplacer le fichier hors de `/etc/cron.*`** au lieu de l'effacer : la tâche ne part plus, et la preuve reste. Il fallait être root pour l'écrire : chercher comment.
+
+## demarrage-session-modifie
+*medium, T1547.013 : un programme lancé à l'ouverture de ma session, ajouté ou modifié.*
+1. **Une application que je viens d'installer ou de régler ?** C'est la cause la plus courante.
+2. Sinon, lire la ligne `Exec=` du fichier, avec `cat -v`. Un nom qui imite un vrai programme, un chemin dans `/tmp` ou un dossier caché : suspect.
+3. **Ne pas fermer la session avant de l'avoir déplacé** : il partirait à la prochaine ouverture. Il tourne peut-être déjà : `ps aux --sort=start_time`.
+
+## pam-modifie
+*high, T1556.003 : les réglages ou un module de PAM, qui vérifie tous les mots de passe du PC, ont changé.*
+1. **Une mise à jour à cette heure-là ?** `/var/log/pacman.log`, paquets `pam`, `pambase` ou `systemd`. Alors `pacman -Qkk pam pambase` ne doit rien signaler, sauf mes propres réglages, et la référence du Gardien est à refaire.
+2. Sinon, **le PC est compromis** : il fallait être root. Le couper du réseau.
+3. **Ne plus taper aucun mot de passe dessus**, `sudo` compris : le module peut les noter. Les changer depuis un autre appareil.
+4. Chercher `pam_permit.so` ou `pam_exec.so` dans `/etc/pam.d`, et un `.so` qui n'appartient à aucun paquet (`pacman -Qo`). Puis réinstaller le système : des modules nettoyés à la main ne prouvent rien.
 
 ## Les alertes sur sonde elle-même
 - **SondeAveugle** : un journal ne lui arrive plus. Vérifier `systemctl --user status sonde-journal` (ou, pour `gardien`, le service qui remplit son tube).

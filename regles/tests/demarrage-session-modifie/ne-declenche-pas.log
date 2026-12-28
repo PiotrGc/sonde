@@ -1,0 +1,5 @@
+{"ts":"2026-12-28T17:00:00.000Z","action":"supprime","chemin":"/home/exemple/.config/autostart/maj.desktop","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:00:07.000Z","action":"ajoute","chemin":"/home/exemple/.config/autostart","type":"dossier","droits":"0755"}
+{"ts":"2026-12-28T17:00:14.000Z","action":"ajoute","chemin":"/home/exemple/.config/autostart-ancien/maj.desktop","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:00:21.000Z","action":"ajoute","chemin":"/home/exemple/projets/autostart/maj.desktop","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:00:28.000Z","action":"modifie","chemin":"/etc/xdg/menus/applications.menu","type":"fichier","champs":["contenu","taille"],"droits":"0644"}

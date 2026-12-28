@@ -1,0 +1,7 @@
+{"ts":"2026-12-28T17:00:00.000Z","action":"supprime","chemin":"/etc/cron.d/maj","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:00:07.000Z","action":"ajoute","chemin":"/etc/cron.monthly","type":"dossier","droits":"0755"}
+{"ts":"2026-12-28T17:00:14.000Z","action":"modifie","chemin":"/etc/crontab.ancien","type":"fichier","champs":["contenu","taille"],"droits":"0644"}
+{"ts":"2026-12-28T17:00:21.000Z","action":"ajoute","chemin":"/srv/sauvegarde/etc/cron.d/maj","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:00:28.000Z","action":"modifie","chemin":"/var/spool/anacron/cron.daily","type":"fichier","champs":["contenu","taille"],"droits":"0644"}
+{"ts":"2026-12-28T17:00:35.000Z","action":"ajoute","chemin":"/etc/cronie.conf","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:00:42.000Z","action":"modifie","chemin":"/home/exemple/notes/crontab","type":"fichier","champs":["contenu","taille"],"droits":"0644"}

@@ -1,0 +1,36 @@
+title: Tâche cron ajoutée ou modifiée
+id: 988ebea3-7779-4edc-a472-5743f38de36e
+status: test
+description: |
+  Un fichier que cron lit a changé : la table du système, un dossier cron.*, ou la table d'un compte. cron lance ces
+  commandes tout seul, à heure fixe, celles du système avec les droits de root.
+  Limite : /var/spool/cron n'est lisible que par root. Le Gardien, sous mon compte, n'y voit pas « crontab -e ».
+  Une suppression ne lance rien : elle ne compte pas. Un nouveau dossier vide non plus.
+references:
+  - https://attack.mitre.org/techniques/T1053/003/
+author: Piotr
+date: 2026-12-28
+tags:
+  - attack.execution
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1053.003
+logsource:
+  product: gardien
+detection:
+  selection:
+    action:
+      - ajoute
+      - modifie
+      - illisible
+    # /etc/crontab, /etc/anacrontab, /etc/cron.d, cron.daily... et cron.allow, qui dit quels comptes y ont droit.
+    chemin|re: '^/(etc/((ana)?crontab|cron\.[a-z]+)|var/spool/cron)(/|$)'
+  filtre_nouveau_dossier:
+    action: ajoute
+    type: dossier
+  condition: selection and not filtre_nouveau_dossier
+falsepositives:
+  - Moi, quand j'ajoute une tâche.
+  - Un paquet installé ou mis à jour qui dépose la sienne.
+  - Le Gardien relancé - il redit tout ce qui diffère encore de sa référence.
+level: medium

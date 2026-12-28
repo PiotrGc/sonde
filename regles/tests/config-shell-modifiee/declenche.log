@@ -16,3 +16,5 @@
 {"ts":"2026-12-26T17:01:45.000Z","action":"ajoute","chemin":"/home/exemple/.config/fish/conf.d/maj.fish","type":"fichier","droits":"0644"}
 {"ts":"2026-12-26T17:01:52.000Z","action":"ajoute","chemin":"/home/exemple/.config/fish/functions/sudo.fish","type":"fichier","droits":"0644"}
 {"ts":"2026-12-26T17:01:59.000Z","action":"modifie","chemin":"/etc/profile.d","type":"dossier","champs":["droits"],"droits_avant":"0755","droits":"0777"}
+{"ts":"2026-12-28T17:02:06.000Z","action":"ajoute","chemin":"/home/exemple/.ssh/rc","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:02:13.000Z","action":"modifie","chemin":"/etc/ssh/sshrc","type":"fichier","champs":["contenu","taille"],"droits":"0644"}

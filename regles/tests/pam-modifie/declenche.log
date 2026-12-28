@@ -1,0 +1,10 @@
+{"ts":"2026-12-28T17:00:00.000Z","action":"modifie","chemin":"/etc/pam.d/system-auth","type":"fichier","champs":["contenu","taille"],"droits":"0644"}
+{"ts":"2026-12-28T17:00:07.000Z","action":"ajoute","chemin":"/etc/pam.d/exemple","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:00:14.000Z","action":"modifie","chemin":"/etc/pam.conf","type":"fichier","champs":["contenu","taille"],"droits":"0644"}
+{"ts":"2026-12-28T17:00:21.000Z","action":"illisible","chemin":"/etc/pam.d/sudo","type":"fichier","droits":"0644","raison":"trop gros pour être lu"}
+{"ts":"2026-12-28T17:00:28.000Z","action":"modifie","chemin":"/etc/pam.d","type":"lien","champs":["type"],"droits":"0777","droits_avant":"0755","cible":"/tmp/faux"}
+{"ts":"2026-12-28T17:00:35.000Z","action":"modifie","chemin":"/usr/lib/security/pam_unix.so","type":"fichier","champs":["contenu","taille"],"droits":"0644"}
+{"ts":"2026-12-28T17:00:42.000Z","action":"ajoute","chemin":"/lib64/security/pam_maj.so","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:00:49.000Z","action":"ajoute","chemin":"/usr/lib/x86_64-linux-gnu/security/pam_maj.so","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:00:56.000Z","action":"modifie","chemin":"/usr/lib/security","type":"lien","champs":["type"],"droits":"0777","droits_avant":"0755","cible":"/tmp/faux"}
+{"ts":"2026-12-28T17:01:03.000Z","action":"modifie","chemin":"/etc/pam.d","type":"dossier","champs":["droits"],"droits_avant":"0755","droits":"0777"}

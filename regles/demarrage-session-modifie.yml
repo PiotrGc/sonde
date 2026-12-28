@@ -1,0 +1,35 @@
+title: Programme lancé à l'ouverture de session ajouté ou modifié
+id: f910bb43-e640-4843-9d22-6942aaa1c5db
+status: test
+description: |
+  Un fichier .desktop a changé dans un dossier autostart, de mon compte ou du système. Le bureau lance ces programmes à
+  chaque ouverture de session, sans rien montrer.
+  Une suppression ne lance rien : elle ne compte pas. Un nouveau dossier vide non plus.
+references:
+  - https://attack.mitre.org/techniques/T1547/013/
+  - https://specifications.freedesktop.org/autostart-spec/latest/
+author: Piotr
+date: 2026-12-28
+tags:
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1547.013
+logsource:
+  product: gardien
+detection:
+  selection:
+    action:
+      - ajoute
+      - modifie
+      - illisible
+    # ~/.config/autostart et /etc/xdg/autostart, le dossier lui-même compris (remplacé par un lien).
+    chemin|re: '/(\.config|xdg)/autostart(/|$)'
+  filtre_nouveau_dossier:
+    action: ajoute
+    type: dossier
+  condition: selection and not filtre_nouveau_dossier
+falsepositives:
+  - Moi, quand je coche « lancer au démarrage » dans une application.
+  - Un logiciel installé qui s'y ajoute seul (messagerie, jeu, synchronisation).
+  - Le Gardien relancé - il redit tout ce qui diffère encore de sa référence.
+level: medium

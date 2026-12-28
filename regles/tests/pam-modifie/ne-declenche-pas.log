@@ -1,0 +1,8 @@
+{"ts":"2026-12-28T17:00:00.000Z","action":"supprime","chemin":"/etc/pam.d/exemple","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:00:07.000Z","action":"ajoute","chemin":"/usr/lib/security/pam_filter","type":"dossier","droits":"0755"}
+{"ts":"2026-12-28T17:00:14.000Z","action":"ajoute","chemin":"/etc/pam.d.ancien/sudo","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:00:21.000Z","action":"modifie","chemin":"/etc/pam.conf.ancien","type":"fichier","champs":["contenu","taille"],"droits":"0644"}
+{"ts":"2026-12-28T17:00:28.000Z","action":"modifie","chemin":"/etc/security/limits.conf","type":"fichier","champs":["contenu","taille"],"droits":"0644"}
+{"ts":"2026-12-28T17:00:35.000Z","action":"ajoute","chemin":"/srv/sauvegarde/etc/pam.d/sudo","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:00:42.000Z","action":"modifie","chemin":"/usr/lib/security-outils/lisezmoi","type":"fichier","champs":["contenu","taille"],"droits":"0644"}
+{"ts":"2026-12-28T17:00:49.000Z","action":"ajoute","chemin":"/home/exemple/lib/security/pam_essai.so","type":"fichier","droits":"0644"}

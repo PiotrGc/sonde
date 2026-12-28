@@ -202,10 +202,10 @@ muter "systemd : générateurs ignorés" $F '(-generators)?' '' $M
 muter "systemd : dossier remplacé ignoré" $F '(/|$)' '/' $M
 muter "systemd : début de nom suffisant" $F "(/|\$)'" "'" $M
 F=regles/config-shell-modifiee.yml
-for f in .bashrc .bash_profile .bash_login .bash_logout .profile .zshenv .zprofile .zshrc .zlogin .zlogout; do
+for f in .bashrc .bash_profile .bash_login .bash_logout .profile .zshenv .zprofile .zshrc .zlogin .zlogout .ssh/rc; do
   muter "shell : $f ignoré" $F "      - /$f" '      - /autre' $M
 done
-for f in /etc/profile /etc/bash /etc/zsh /fish/config.fish /fish/conf.d /fish/functions; do
+for f in /etc/profile /etc/bash /etc/zsh /etc/ssh/sshrc /fish/config.fish /fish/conf.d /fish/functions; do
   muter "shell : $f ignoré" $F "      - $f" '      - /autre' $M
 done
 muter "shell : chemin système cherché partout" $F 'chemin|startswith' 'chemin|contains' $M
@@ -216,6 +216,36 @@ F=regles/gardien-arrete.yml
 muter "gardien arrêté : tout service compte" $F 'USER_UNIT: gardien.service' 'USER_UNIT|endswith: .service' $M
 muter "gardien arrêté : début de nom ignoré" $F 'USER_UNIT: gardien.service' 'USER_UNIT|endswith: gardien.service' $M
 muter "gardien arrêté : tout message compte" $F "MESSAGE_ID: 'd9b373ed55a64feb8242e02dbe79a49c'" "SYSLOG_IDENTIFIER: systemd" $M
+
+# ---------- V1.4 : cron, autostart, PAM ----------
+for F in regles/tache-cron-modifiee.yml regles/demarrage-session-modifie.yml regles/pam-modifie.yml; do
+  muter "$F : ajout ignoré" $F '      - ajoute' '      - supprime' $M
+  muter "$F : modification ignorée" $F '- modifie' '- autre' $M
+  muter "$F : illisible ignoré" $F '- illisible' '- autre' $M
+  muter "$F : nouveau dossier vide signalé" $F 'type: dossier' 'type: autre' $M
+  muter "$F : dossier modifié ou lien ajouté ignorés" $F '    action: ajoute' '    action: [ajoute, modifie, illisible]' $M
+done
+F=regles/tache-cron-modifiee.yml
+muter "cron : chemin cherché partout" $F "'^/(etc" "'/(etc" $M
+muter "cron : fin du nom libre" $F "(/|\$)'" "'" $M
+muter "cron : dossier remplacé ignoré" $F "(/|\$)'" "(/|b\$)'" $M
+muter "cron : anacrontab ignoré" $F '(ana)?crontab|' 'crontab|' $M
+muter "cron : dossiers cron.* ignorés" $F 'cron\.[a-z]+' 'cron\.allow' $M
+muter "cron : tables des comptes ignorées" $F '|var/spool/cron)' ')' $M
+F=regles/demarrage-session-modifie.yml
+muter "autostart : système ignoré" $F '(\.config|xdg)' '(\.config)' $M
+muter "autostart : tout dossier autostart" $F '/(\.config|xdg)/autostart' '/autostart' $M
+muter "autostart : fin du nom libre" $F "(/|\$)'" "'" $M
+muter "autostart : dossier remplacé ignoré" $F "(/|\$)'" "/'" $M
+F=regles/pam-modifie.yml
+muter "pam : chemin cherché partout" $F "'^/(etc" "'/(etc" $M
+muter "pam : pam.conf ignoré" $F '|conf$)' ')' $M
+muter "pam : fin de pam.d libre" $F '(d(/|$)' '(d' $M
+muter "pam : fin de pam.conf libre" $F 'conf$' 'conf' $M
+muter "pam : modules de Debian ignorés" $F '([^/]+/)?' '' $M
+muter "pam : lib64 ignoré" $F '(64)?' '' $M
+muter "pam : fin de security libre" $F "security(/|\$))'" "security)'" $M
+muter "pam : /lib sans /usr ignoré" $F '(usr/)?lib' 'usr/lib' $M
 
 echo "Mutations à revoir : $problemes"
 exit $problemes

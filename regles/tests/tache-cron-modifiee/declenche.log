@@ -1,0 +1,11 @@
+{"ts":"2026-12-28T17:00:00.000Z","action":"modifie","chemin":"/etc/crontab","type":"fichier","champs":["contenu","taille"],"droits":"0644"}
+{"ts":"2026-12-28T17:00:07.000Z","action":"modifie","chemin":"/etc/anacrontab","type":"fichier","champs":["contenu","taille"],"droits":"0644"}
+{"ts":"2026-12-28T17:00:14.000Z","action":"ajoute","chemin":"/etc/cron.d/maj","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:00:21.000Z","action":"ajoute","chemin":"/etc/cron.hourly/maj","type":"lien","droits":"0777","cible":"/tmp/maj"}
+{"ts":"2026-12-28T17:00:28.000Z","action":"illisible","chemin":"/etc/cron.daily/nettoyage","type":"fichier","droits":"0644","raison":"trop gros pour être lu"}
+{"ts":"2026-12-28T17:00:35.000Z","action":"modifie","chemin":"/etc/cron.weekly/index","type":"fichier","champs":["contenu","taille"],"droits":"0644"}
+{"ts":"2026-12-28T17:00:42.000Z","action":"ajoute","chemin":"/etc/cron.allow","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:00:49.000Z","action":"modifie","chemin":"/etc/cron.d","type":"lien","champs":["type"],"droits":"0777","droits_avant":"0755","cible":"/tmp/faux"}
+{"ts":"2026-12-28T17:00:56.000Z","action":"modifie","chemin":"/var/spool/cron/exemple","type":"fichier","champs":["contenu","taille"],"droits":"0644"}
+{"ts":"2026-12-28T17:01:03.000Z","action":"ajoute","chemin":"/var/spool/cron/crontabs/exemple","type":"fichier","droits":"0644"}
+{"ts":"2026-12-28T17:01:10.000Z","action":"modifie","chemin":"/etc/cron.d","type":"dossier","champs":["droits"],"droits_avant":"0755","droits":"0777"}

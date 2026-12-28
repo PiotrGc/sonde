@@ -48,6 +48,9 @@ Et pour chaque règle, une [fiche de réponse](docs/fiches-de-reponse.md) dit qu
 | Gardien | clés SSH autorisées ou serveur SSH modifiés | T1098.004 |
 | Gardien | service systemd ajouté ou modifié | T1543.002 |
 | Gardien | configuration du shell modifiée | T1546.004 |
+| Gardien | tâche cron ajoutée ou modifiée | T1053.003 |
+| Gardien | programme lancé à l'ouverture de session | T1547.013 |
+| Gardien | PAM (vérification des mots de passe) modifié | T1556.003 |
 
 ## État
 - [x] **V0.0** : le dépôt, `sonde -version`, le format commun des événements et ses tests.
@@ -64,6 +67,7 @@ Et pour chaque règle, une [fiche de réponse](docs/fiches-de-reponse.md) dit qu
 - [x] **V1.1** : lire le journal de [Racine](https://github.com/PiotrGc/racine) (DNS) ; un tunnel DNS et une rafale de domaines bloqués, avec la corrélation `value_count`
 - [x] **V1.2** : lire le journal du [Gardien](https://github.com/PiotrGc/gardien) (fichiers sensibles) ; clés SSH, services systemd et configuration du shell
 - [x] **V1.3** : une alerte quand le service du Gardien s'arrête
+- [x] **V1.4** : quatre autres façons de rester sur un PC : cron, autostart, PAM et `~/.ssh/rc`
 
 ## Les règles
 Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https://github.com/SigmaHQ/sigma-specification). Les champs sont ceux du journal lu : pour Caddy, en chemin pointé (`request.uri`, `request.headers.User-Agent`, `status`) ; pour journald, ceux de `journalctl -o json` (`MESSAGE`, `SYSLOG_IDENTIFIER`, `UNIT`) ; pour Racine, ceux de son journal (`nom`, `type`, `resultat`), plus deux que sonde calcule, `domaine` et `sous_domaine` ; pour le Gardien, ceux de son journal (`action`, `chemin`, `type`).
@@ -87,7 +91,10 @@ Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https:/
 | `question-dns-longue`, `domaine-bloque` : comptées par ces deux règles, jamais affichées seules | informational | T1071.004, T1568.002 |
 | `cle-ssh-autorisee` : `authorized_keys`, le dossier `.ssh`, `sshd_config` | high | T1098.004 |
 | `service-systemd-modifie` : tout changement dans un dossier de services, générateurs compris | medium | T1543.002 |
-| `config-shell-modifiee` : `.bashrc`, `.zshrc`, `/etc/profile.d/`, fish… | medium | T1546.004 |
+| `config-shell-modifiee` : `.bashrc`, `.zshrc`, `/etc/profile.d/`, fish, `~/.ssh/rc`… | medium | T1546.004 |
+| `tache-cron-modifiee` : `/etc/crontab`, `/etc/cron.*` | medium | T1053.003 |
+| `demarrage-session-modifie` : `~/.config/autostart`, `/etc/xdg/autostart` | medium | T1547.013 |
+| `pam-modifie` : `/etc/pam.d`, les modules `security/` | high | T1556.003 |
 
 Une panne n'est pas une attaque : une règle sans technique ATT&CK doit porter le tag `sonde.disponibilite`, sinon elle est refusée.
 
@@ -160,7 +167,7 @@ Un attaquant qui veut revenir laisse presque toujours une trace dans un fichier 
 - **Une ligne à l'action inconnue est invalide**, donc comptée et signalée, au lieu d'être ignorée en silence.
 - **Après un changement voulu, refaire la référence du Gardien** : relancé, il redit tout ce qui en diffère encore, et sonde alerte de nouveau.
 
-**Ce que ces règles ne voient pas :** ce qui n'est pas dans la liste du Gardien ; les autres façons de rester sur un PC (`~/.ssh/rc`, `cron`, `autostart`, modules PAM) ; **qui** a changé le fichier, le journal ne le dit pas ; et un attaquant qui a déjà mon compte peut écrire dans le tube. Il peut aussi arrêter le Gardien, mais plus en silence : `gardien-arrete` le lit dans journald, que mon compte ne peut pas réécrire. Cette alerte part aussi quand le PC s'éteint, si Sonde s'arrête après le Gardien.
+**Ce que ces règles ne voient pas :** ce qui n'est pas dans la liste du Gardien (sa V0.5 y ajoute cron, autostart et PAM) ; `crontab -e`, dont seul root peut lire le résultat ; les façons plus rares de rester sur un PC (bibliothèque préchargée, module du noyau, extension de navigateur) ; **qui** a changé le fichier, le journal ne le dit pas ; et un attaquant qui a déjà mon compte peut écrire dans le tube. Il peut aussi arrêter le Gardien, mais plus en silence : `gardien-arrete` le lit dans journald, que mon compte ne peut pas réécrire. Cette alerte part aussi quand le PC s'éteint, si Sonde s'arrête après le Gardien.
 
 ## Métriques et alertes
 ```sh

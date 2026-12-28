@@ -1,0 +1,35 @@
+title: Authentification du système modifiée (PAM)
+id: afebf2b2-c3d8-4ba7-a6bc-000833bfe997
+status: test
+description: |
+  Les réglages ou les modules de PAM ont changé. PAM vérifie le mot de passe pour sudo, l'écran de connexion et SSH :
+  une ligne ajoutée peut accepter n'importe qui, un module remplacé peut accepter un mot de passe secret ou noter les
+  vrais. Il faut déjà être root pour y toucher : si ce n'est pas une mise à jour, le PC entier est compromis.
+  Une suppression bloque des connexions au lieu d'en ouvrir : elle ne compte pas. Un nouveau dossier vide non plus.
+references:
+  - https://attack.mitre.org/techniques/T1556/003/
+author: Piotr
+date: 2026-12-28
+tags:
+  - attack.defense-impairment
+  - attack.persistence
+  - attack.credential-access
+  - attack.t1556.003
+logsource:
+  product: gardien
+detection:
+  selection:
+    action:
+      - ajoute
+      - modifie
+      - illisible
+    # /etc/pam.d, /etc/pam.conf, et les modules : /usr/lib/security, /lib64/security, /usr/lib/x86_64-linux-gnu/security.
+    chemin|re: '^/(etc/pam\.(d(/|$)|conf$)|(usr/)?lib(64)?/([^/]+/)?security(/|$))'
+  filtre_nouveau_dossier:
+    action: ajoute
+    type: dossier
+  condition: selection and not filtre_nouveau_dossier
+falsepositives:
+  - Une mise à jour du système (paquets pam, pambase, systemd).
+  - Le Gardien relancé - il redit tout ce qui diffère encore de sa référence.
+level: high
