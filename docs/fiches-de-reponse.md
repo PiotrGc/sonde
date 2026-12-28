@@ -58,6 +58,13 @@ Sur ce homelab, rien n'est ouvert sur Internet : une attaque par Caddy vient for
 1. `systemctl --user status <service>` puis `journalctl --user -u <service> -n 50`.
 2. **Si c'est `sonde-journal`**, sonde ne reçoit plus le journal système : l'alerte `SondeAveugle` suit au bout de 2 minutes.
 
+## gardien-arrete
+*high, T1685 : le service du Gardien s'est arrêté. Ce qui change sur les fichiers sensibles n'est plus vu.*
+1. **Est-ce moi ?** Le PC qui s'éteint, `reference.sh`, une mise à jour du Gardien. Rien à faire.
+2. Sinon, `systemctl --user status gardien` : tourne-t-il de nouveau ? Puis `journalctl --user -u gardien -n 50`. `oom-kill` : la limite de 256 Mo est atteinte. `signal` : quelqu'un, ou un programme, l'a tué.
+3. **Regarder ce qui a changé pendant l'arrêt**, avant de le relancer : `gardien -comparer ~/.config/gardien/reference.json`. Avec `-attendue` et l'empreinte notée sur mon téléphone, je sais en plus que la référence n'a pas été refaite.
+4. Un arrêt que je n'explique pas, suivi d'un changement : considérer le compte comme compromis, et couper le PC du réseau.
+
 ## tunnel-dns
 *high, T1071.004 : 20 longs sous-domaines différents sous un même domaine en 5 minutes.*
 1. **Le domaine**, à la fin du nom affiché. Un antivirus, un CDN ou un service que j'utilise ? Le chercher **sans l'ouvrir** : son âge et son propriétaire (`whois <domaine>`). Un domaine inconnu créé il y a quelques jours est un très mauvais signe.

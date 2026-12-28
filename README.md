@@ -42,6 +42,7 @@ Et pour chaque règle, une [fiche de réponse](docs/fiches-de-reponse.md) dit qu
 | journald | échecs de sudo, shell root par sudo | T1548.003 |
 | journald | ouverture de session | T1078 |
 | journald | service qui redémarre en boucle | aucune (disponibilité) |
+| journald | Gardien arrêté | T1685 |
 | Racine | tunnel DNS : des données cachées dans des noms de domaine | T1071.004 |
 | Racine | rafale de domaines bloqués | T1568.002 |
 | Gardien | clés SSH autorisées ou serveur SSH modifiés | T1098.004 |
@@ -62,6 +63,7 @@ Et pour chaque règle, une [fiche de réponse](docs/fiches-de-reponse.md) dit qu
 
 - [x] **V1.1** : lire le journal de [Racine](https://github.com/PiotrGc/racine) (DNS) ; un tunnel DNS et une rafale de domaines bloqués, avec la corrélation `value_count`
 - [x] **V1.2** : lire le journal du [Gardien](https://github.com/PiotrGc/gardien) (fichiers sensibles) ; clés SSH, services systemd et configuration du shell
+- [x] **V1.3** : une alerte quand le service du Gardien s'arrête
 
 ## Les règles
 Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https://github.com/SigmaHQ/sigma-specification). Les champs sont ceux du journal lu : pour Caddy, en chemin pointé (`request.uri`, `request.headers.User-Agent`, `status`) ; pour journald, ceux de `journalctl -o json` (`MESSAGE`, `SYSLOG_IDENTIFIER`, `UNIT`) ; pour Racine, ceux de son journal (`nom`, `type`, `resultat`), plus deux que sonde calcule, `domaine` et `sous_domaine` ; pour le Gardien, ceux de son journal (`action`, `chemin`, `type`).
@@ -79,6 +81,7 @@ Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https:/
 | `ouverture-session` : écran de connexion, console, SSH | low | T1078 |
 | `boucle-service`, `boucle-service-utilisateur` : 5 relances en 10 min du même service | high | `sonde.disponibilite` |
 | `redemarrage-service`, `redemarrage-service-utilisateur` : comptées par les deux boucles, jamais affichées seules | informational | `sonde.disponibilite` |
+| `gardien-arrete` : le service du Gardien tué, planté ou arrêté | high | T1685 |
 | `tunnel-dns` : 20 longs sous-domaines différents sous un même domaine en 5 min | high | T1071.004 |
 | `rafale-domaines-bloques` : 50 domaines bloqués différents en 5 min pour le même appareil | low | T1568.002 |
 | `question-dns-longue`, `domaine-bloque` : comptées par ces deux règles, jamais affichées seules | informational | T1071.004, T1568.002 |
@@ -157,7 +160,7 @@ Un attaquant qui veut revenir laisse presque toujours une trace dans un fichier 
 - **Une ligne à l'action inconnue est invalide**, donc comptée et signalée, au lieu d'être ignorée en silence.
 - **Après un changement voulu, refaire la référence du Gardien** : relancé, il redit tout ce qui en diffère encore, et sonde alerte de nouveau.
 
-**Ce que ces règles ne voient pas :** ce qui n'est pas dans la liste du Gardien ; les autres façons de rester sur un PC (`~/.ssh/rc`, `cron`, `autostart`, modules PAM) ; **qui** a changé le fichier, le journal ne le dit pas ; et un attaquant qui a déjà mon compte peut arrêter le Gardien ou écrire dans le tube.
+**Ce que ces règles ne voient pas :** ce qui n'est pas dans la liste du Gardien ; les autres façons de rester sur un PC (`~/.ssh/rc`, `cron`, `autostart`, modules PAM) ; **qui** a changé le fichier, le journal ne le dit pas ; et un attaquant qui a déjà mon compte peut écrire dans le tube. Il peut aussi arrêter le Gardien, mais plus en silence : `gardien-arrete` le lit dans journald, que mon compte ne peut pas réécrire. Cette alerte part aussi quand le PC s'éteint, si Sonde s'arrête après le Gardien.
 
 ## Métriques et alertes
 ```sh

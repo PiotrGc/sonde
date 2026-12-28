@@ -1,0 +1,30 @@
+title: Gardien arrêté
+id: 9c8bb681-0e2e-46f7-99ff-2985eb77982c
+status: test
+description: |
+  Le service du Gardien s'est arrêté : tué, planté, ou arrêté par « systemctl --user stop ». Celui qui veut toucher à un
+  fichier surveillé commence par là. Son service est réglé pour qu'un arrêt demandé compte comme un échec (ExecStop) :
+  systemd écrit alors ce message, repéré par son MESSAGE_ID.
+  Le systemd de chaque compte tourne avec ses droits : un compte peut inventer cette ligne, donc une fausse alerte,
+  mais pas effacer la vraie.
+  Pas vu : le Gardien gelé (kill -STOP), et un service modifié pour que son arrêt compte comme normal, ce que voit la
+  règle service-systemd-modifie tant qu'il tourne.
+references:
+  - https://attack.mitre.org/techniques/T1685/
+  - https://github.com/systemd/systemd/blob/main/src/systemd/sd-messages.h
+author: Piotr
+date: 2026-12-28
+tags:
+  - attack.defense-impairment
+  - attack.t1685
+logsource:
+  product: journald
+detection:
+  selection:
+    MESSAGE_ID: 'd9b373ed55a64feb8242e02dbe79a49c'
+    USER_UNIT: gardien.service
+  condition: selection
+falsepositives:
+  - L'extinction du PC ou la fermeture de ma session (le service s'arrête aussi à ce moment-là).
+  - Moi, quand je refais la référence ou que je mets le Gardien à jour (il est relancé).
+level: high

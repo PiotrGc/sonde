@@ -210,5 +210,12 @@ for f in /etc/profile /etc/bash /etc/zsh /fish/config.fish /fish/conf.d /fish/fu
 done
 muter "shell : chemin système cherché partout" $F 'chemin|startswith' 'chemin|contains' $M
 
+# ---------- V1.3 : le Gardien arrêté ----------
+M=./internal/regle/
+F=regles/gardien-arrete.yml
+muter "gardien arrêté : tout service compte" $F 'USER_UNIT: gardien.service' 'USER_UNIT|endswith: .service' $M
+muter "gardien arrêté : début de nom ignoré" $F 'USER_UNIT: gardien.service' 'USER_UNIT|endswith: gardien.service' $M
+muter "gardien arrêté : tout message compte" $F "MESSAGE_ID: 'd9b373ed55a64feb8242e02dbe79a49c'" "SYSLOG_IDENTIFIER: systemd" $M
+
 echo "Mutations à revoir : $problemes"
 exit $problemes
