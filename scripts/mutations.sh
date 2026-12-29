@@ -205,9 +205,11 @@ F=regles/config-shell-modifiee.yml
 for f in .bashrc .bash_profile .bash_login .bash_logout .profile .zshenv .zprofile .zshrc .zlogin .zlogout .ssh/rc; do
   muter "shell : $f ignoré" $F "      - /$f" '      - /autre' $M
 done
-for f in /etc/profile /etc/bash /etc/zsh /etc/ssh/sshrc /fish/config.fish /fish/conf.d /fish/functions; do
+for f in /etc/profile /etc/bash /etc/zsh /fish/config.fish /fish/conf.d /fish/functions; do
   muter "shell : $f ignoré" $F "      - $f" '      - /autre' $M
 done
+muter "shell : sshrc ignoré" $F 'chemin: /etc/ssh/sshrc' 'chemin: /autre' $M
+muter "shell : fin de sshrc libre" $F 'chemin: /etc/ssh/sshrc' 'chemin|startswith: /etc/ssh/sshrc' $M
 muter "shell : chemin système cherché partout" $F 'chemin|startswith' 'chemin|contains' $M
 
 # ---------- V1.3 : le Gardien arrêté ----------
@@ -215,7 +217,10 @@ M=./internal/regle/
 F=regles/gardien-arrete.yml
 muter "gardien arrêté : tout service compte" $F 'USER_UNIT: gardien.service' 'USER_UNIT|endswith: .service' $M
 muter "gardien arrêté : début de nom ignoré" $F 'USER_UNIT: gardien.service' 'USER_UNIT|endswith: gardien.service' $M
-muter "gardien arrêté : tout message compte" $F "MESSAGE_ID: 'd9b373ed55a64feb8242e02dbe79a49c'" "SYSLOG_IDENTIFIER: systemd" $M
+muter "gardien arrêté : mort ou planté ignoré" $F "- 'd9b373ed55a64feb8242e02dbe79a49c'" "- 'autre'" $M
+muter "gardien arrêté : arrêt sans échec ignoré" $F "- '9d1aaa27d60140bd96365438aad20286'" "- 'autre'" $M
+muter "gardien arrêté : démarrage compté" $F "- '9d1aaa27d60140bd96365438aad20286'" "- '9d1aaa27d60140bd96365438aad20286'
+      - '39f53479d3a045ac8e11786248231fbf'" $M
 
 # ---------- V1.4 : cron, autostart, PAM ----------
 for F in regles/tache-cron-modifiee.yml regles/demarrage-session-modifie.yml regles/pam-modifie.yml; do

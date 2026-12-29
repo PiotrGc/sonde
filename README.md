@@ -167,7 +167,13 @@ Un attaquant qui veut revenir laisse presque toujours une trace dans un fichier 
 - **Une ligne à l'action inconnue est invalide**, donc comptée et signalée, au lieu d'être ignorée en silence.
 - **Après un changement voulu, refaire la référence du Gardien** : relancé, il redit tout ce qui en diffère encore, et sonde alerte de nouveau.
 
-**Ce que ces règles ne voient pas :** ce qui n'est pas dans la liste du Gardien (sa V0.5 y ajoute cron, autostart et PAM) ; `crontab -e`, dont seul root peut lire le résultat ; les façons plus rares de rester sur un PC (bibliothèque préchargée, module du noyau, extension de navigateur) ; **qui** a changé le fichier, le journal ne le dit pas ; et un attaquant qui a déjà mon compte peut écrire dans le tube. Il peut aussi arrêter le Gardien, mais plus en silence : `gardien-arrete` le lit dans journald, que mon compte ne peut pas réécrire. Cette alerte part aussi quand le PC s'éteint, si Sonde s'arrête après le Gardien.
+**Ce que ces règles ne voient pas :** ce qui n'est pas dans la liste du Gardien (sa V0.5 y ajoute cron, autostart et PAM) ; `crontab -e`, dont seul root peut lire le résultat ; les façons plus rares de rester sur un PC (bibliothèque préchargée, module du noyau, extension de navigateur) ; **qui** a changé le fichier, le journal ne le dit pas ; et un attaquant qui a déjà mon compte peut écrire dans le tube. Il peut aussi arrêter le Gardien.
+
+**L'arrêt du Gardien** (`gardien-arrete`) est lu dans journald, que mon compte ne peut pas réécrire. Essayé avec un service témoin réglé comme lui :
+- **Vus :** `systemctl stop` et `restart`, `kill`, `kill -9`, un plantage, une sortie normale, et un `stop` après avoir retiré son `ExecStop`.
+- **Pas vus, car systemd n'écrit rien :** `kill -STOP` (gelé), et un `kill` après un réglage temporaire qui retire `ExecStop` et `Restart`. Mon compte suffit pour les deux.
+- **Peut manquer :** journald jette les messages d'un compte qui en écrit des milliers en 30 secondes, celui de l'arrêt compris (lu dans son code, pas essayé).
+- **Fausses alertes :** un compte peut inventer la ligne. Refaire la référence ou mettre le Gardien à jour le relance, donc alerte. L'extinction du PC laisse une détection dans la sortie de Sonde, rarement une notification : tout s'arrête en quelques secondes.
 
 ## Métriques et alertes
 ```sh

@@ -3,12 +3,13 @@ id: 9c8bb681-0e2e-46f7-99ff-2985eb77982c
 status: test
 description: |
   Le service du Gardien s'est arrêté : tué, planté, ou arrêté par « systemctl --user stop ». Celui qui veut toucher à un
-  fichier surveillé commence par là. Son service est réglé pour qu'un arrêt demandé compte comme un échec (ExecStop) :
-  systemd écrit alors ce message, repéré par son MESSAGE_ID.
+  fichier surveillé commence par là. Deux messages de systemd, repérés par leur MESSAGE_ID : « Failed » (tué, planté,
+  ou arrêté, car son service compte un arrêt demandé comme un échec, ExecStop) et « Stopped » (arrêt demandé). Le
+  second reste quand un réglage ajouté dans /run/user/<uid>/systemd/user a retiré cet ExecStop.
   Le systemd de chaque compte tourne avec ses droits : un compte peut inventer cette ligne, donc une fausse alerte,
   mais pas effacer la vraie.
-  Pas vu : le Gardien gelé (kill -STOP), et un service modifié pour que son arrêt compte comme normal, ce que voit la
-  règle service-systemd-modifie tant qu'il tourne.
+  Pas vu, car systemd n'écrit rien : le Gardien gelé (kill -STOP), et un kill après un réglage qui retire à la fois
+  ExecStop et Restart. Mon compte suffit pour les deux.
 references:
   - https://attack.mitre.org/techniques/T1685/
   - https://github.com/systemd/systemd/blob/main/src/systemd/sd-messages.h
@@ -21,10 +22,12 @@ logsource:
   product: journald
 detection:
   selection:
-    MESSAGE_ID: 'd9b373ed55a64feb8242e02dbe79a49c'
+    MESSAGE_ID:
+      - 'd9b373ed55a64feb8242e02dbe79a49c' # Failed with result...
+      - '9d1aaa27d60140bd96365438aad20286' # Stopped
     USER_UNIT: gardien.service
   condition: selection
 falsepositives:
-  - L'extinction du PC ou la fermeture de ma session (le service s'arrête aussi à ce moment-là).
+  - L'extinction du PC (le service s'arrête aussi), si Sonde lit encore le journal à ce moment-là.
   - Moi, quand je refais la référence ou que je mets le Gardien à jour (il est relancé).
 level: high

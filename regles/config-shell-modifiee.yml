@@ -4,7 +4,8 @@ status: test
 description: |
   Un fichier que bash, zsh ou fish exécute à chaque ouverture (ou fermeture) d'un terminal a changé. Une ligne ajoutée
   là s'exécute avec mes droits, sans rien d'inhabituel à voir : elle peut remplacer sudo par un faux qui vole le mot de
-  passe. ~/.ssh/rc et /etc/ssh/sshrc comptent aussi : sshd les exécute à chaque connexion. Une suppression n'exécute rien : elle ne compte pas. Un nouveau dossier vide non plus.
+  passe. ~/.ssh/rc et /etc/ssh/sshrc comptent aussi : sshd les exécute à chaque connexion.
+  Une suppression n'exécute rien : elle ne compte pas. Un nouveau dossier vide non plus.
 references:
   - https://attack.mitre.org/techniques/T1546/004/
 author: Piotr
@@ -40,7 +41,8 @@ detection:
       - /etc/profile
       - /etc/bash
       - /etc/zsh
-      - /etc/ssh/sshrc
+  selection_sshrc:
+    chemin: /etc/ssh/sshrc # le nom exact : une copie (sshrc.ancien) n'est jamais exécutée
   selection_fish:
     chemin|contains:
       - /fish/config.fish
@@ -49,7 +51,7 @@ detection:
   filtre_nouveau_dossier:
     action: ajoute
     type: dossier
-  condition: selection_action and (selection_compte or selection_systeme or selection_fish) and not filtre_nouveau_dossier
+  condition: selection_action and (selection_compte or selection_systeme or selection_sshrc or selection_fish) and not filtre_nouveau_dossier
 falsepositives:
   - Moi, quand je règle mon terminal (refaire ensuite la référence du Gardien).
   - Un installateur qui ajoute sa ligne (nvm, rustup, conda).

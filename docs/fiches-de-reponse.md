@@ -60,10 +60,12 @@ Sur ce homelab, rien n'est ouvert sur Internet : une attaque par Caddy vient for
 
 ## gardien-arrete
 *high, T1685 : le service du Gardien s'est arrêté. Ce qui change sur les fichiers sensibles n'est plus vu.*
-1. **Est-ce moi ?** Le PC qui s'éteint, `reference.sh`, une mise à jour du Gardien. Rien à faire.
+1. **Est-ce moi ?** `reference.sh`, une mise à jour du Gardien, le PC qui s'éteint. Rien à faire.
+   Une ligne inventée ? `journalctl --user USER_UNIT=gardien.service _SYSTEMD_USER_UNIT=init.scope -n 20` ne montre que celles de systemd lui-même.
 2. Sinon, `systemctl --user status gardien` : tourne-t-il de nouveau ? Puis `journalctl --user -u gardien -n 50`. `oom-kill` : la limite de 256 Mo est atteinte. `signal` : quelqu'un, ou un programme, l'a tué.
 3. **Regarder ce qui a changé pendant l'arrêt**, avant de le relancer : `gardien -comparer ~/.config/gardien/reference.json`. Avec `-attendue` et l'empreinte notée sur mon téléphone, je sais en plus que la référence n'a pas été refaite.
-4. Un arrêt que je n'explique pas, suivi d'un changement : considérer le compte comme compromis, et couper le PC du réseau.
+4. **Son service a-t-il été changé ?** `systemctl --user cat gardien` montre tous ses réglages, avec leur fichier. Rien ne doit venir de `/run/user`.
+5. Un arrêt que je n'explique pas, suivi d'un changement : considérer le compte comme compromis, et couper le PC du réseau.
 
 ## tunnel-dns
 *high, T1071.004 : 20 longs sous-domaines différents sous un même domaine en 5 minutes.*
