@@ -24,14 +24,26 @@ func TestDecoder(t *testing.T) {
 	}
 }
 
+// TestSigneDeVie : le seul signe accepté est celui que le Gardien écrit, sans chemin. Affiché, il ne dit que son action.
+func TestSigneDeVie(t *testing.T) {
+	e, err := Decoder([]byte(`{"ts":"2026-12-26T17:05:00.123Z","action":"en_vie"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := Resume(e); got != `2026-12-26T17:05:00.123Z "en_vie"` {
+		t.Errorf("Resume = %s", got)
+	}
+}
+
 func TestLignesCassees(t *testing.T) {
 	for nom, l := range map[string]string{
-		"pas du JSON":      `{"ts":`,
-		"null":             `null`,
-		"sans heure":       strings.Replace(ligne, `"ts"`, `"t"`, 1),
-		"heure absurde":    strings.Replace(ligne, "2026", "0001", 1),
-		"sans chemin":      strings.Replace(ligne, `"chemin"`, `"c"`, 1),
-		"chemin en nombre": strings.Replace(ligne, `"/home/exemple/.ssh/config"`, "3", 1),
+		"pas du JSON":       `{"ts":`,
+		"null":              `null`,
+		"sans heure":        strings.Replace(ligne, `"ts"`, `"t"`, 1),
+		"heure absurde":     strings.Replace(ligne, "2026", "0001", 1),
+		"sans chemin":       strings.Replace(ligne, `"chemin"`, `"c"`, 1),
+		"signe avec chemin": strings.Replace(ligne, "modifie", "en_vie", 1),
+		"chemin en nombre":  strings.Replace(ligne, `"/home/exemple/.ssh/config"`, "3", 1),
 		// Une action que Sonde ne connaît pas ne déclencherait aucune règle, sans que personne ne le voie.
 		"action inconnue": strings.Replace(ligne, "modifie", "renomme", 1),
 	} {

@@ -68,6 +68,7 @@ Et pour chaque règle, une [fiche de réponse](docs/fiches-de-reponse.md) dit qu
 - [x] **V1.2** : lire le journal du [Gardien](https://github.com/PiotrGc/gardien) (fichiers sensibles) ; clés SSH, services systemd et configuration du shell
 - [x] **V1.3** : une alerte quand le service du Gardien s'arrête
 - [x] **V1.4** : quatre autres façons de rester sur un PC : cron, autostart, PAM et `~/.ssh/rc`
+- [x] **V1.5** : le signe de vie du Gardien : une alerte quand il se tait, même gelé ou arrêté sans trace
 
 ## Les règles
 Les règles sont dans `regles/`, une par fichier YAML, au format [Sigma](https://github.com/SigmaHQ/sigma-specification). Les champs sont ceux du journal lu : pour Caddy, en chemin pointé (`request.uri`, `request.headers.User-Agent`, `status`) ; pour journald, ceux de `journalctl -o json` (`MESSAGE`, `SYSLOG_IDENTIFIER`, `UNIT`) ; pour Racine, ceux de son journal (`nom`, `type`, `resultat`), plus deux que sonde calcule, `domaine` et `sous_domaine` ; pour le Gardien, ceux de son journal (`action`, `chemin`, `type`).
@@ -165,13 +166,14 @@ Un attaquant qui veut revenir laisse presque toujours une trace dans un fichier 
 - **Pourquoi « illisible » compte sur ces chemins :** gonfler un fichier à plus de 1 Gio, ou le réécrire sans arrêt, empêche le Gardien de le comparer. Le changement passerait sinon inaperçu. Il n'y a pas de règle « illisible » pour tous les fichiers : ceux que mon compte n'a jamais pu lire sont redits à chaque lancement.
 - **Le dossier compte autant que le fichier :** le Gardien ne suit pas les liens. Si tout `.ssh` est remplacé par un lien, il ne parle que de `.ssh`, jamais de `authorized_keys`.
 - **Une ligne à l'action inconnue est invalide**, donc comptée et signalée, au lieu d'être ignorée en silence.
+- **Le signe de vie** (`{"ts":"…","action":"en_vie"}`, toutes les 5 minutes depuis la V0.7 du Gardien) est lu, et ne déclenche rien. C'est son absence qui alerte : `SondeGardienMuet`, après 11 minutes.
 - **Après un changement voulu, refaire la référence du Gardien** : relancé, il redit tout ce qui en diffère encore, et sonde alerte de nouveau.
 
-**Ce que ces règles ne voient pas :** ce qui n'est pas dans la liste du Gardien (sa V0.5 y ajoute cron, autostart et PAM) ; `crontab -e`, dont seul root peut lire le résultat ; les façons plus rares de rester sur un PC (bibliothèque préchargée, module du noyau, extension de navigateur) ; **qui** a changé le fichier, le journal ne le dit pas ; et un attaquant qui a déjà mon compte peut écrire dans le tube. Il peut aussi arrêter le Gardien.
+**Ce que ces règles ne voient pas :** ce qui n'est pas dans la liste du Gardien (sa V0.5 y ajoute cron, autostart et PAM) ; `crontab -e`, dont seul root peut lire le résultat ; les façons plus rares de rester sur un PC (bibliothèque préchargée, module du noyau, extension de navigateur) ; **qui** a changé le fichier, le journal ne le dit pas ; et un attaquant qui a déjà mon compte peut écrire dans le tube. Il peut aussi arrêter le Gardien, et imiter son signe de vie.
 
 **L'arrêt du Gardien** (`gardien-arrete`) est lu dans journald, que mon compte ne peut pas réécrire. Essayé avec un service témoin réglé comme lui :
 - **Vus :** `systemctl stop` et `restart`, `kill`, `kill -9`, un plantage, une sortie normale, et un `stop` après avoir retiré son `ExecStop`.
-- **Pas vus, car systemd n'écrit rien :** `kill -STOP` (gelé), et un `kill` après un réglage temporaire qui retire `ExecStop` et `Restart`. Mon compte suffit pour les deux.
+- **Pas vus par cette règle, car systemd n'écrit rien :** `kill -STOP` (gelé), et un `kill` après un réglage temporaire qui retire `ExecStop` et `Restart`. Mon compte suffit pour les deux. Le signe de vie s'arrête alors, et `SondeGardienMuet` sonne.
 - **Peut manquer :** journald jette les messages d'un compte qui en écrit des milliers en 30 secondes, celui de l'arrêt compris (lu dans son code, pas essayé).
 - **Fausses alertes :** un compte peut inventer la ligne. Refaire la référence ou mettre le Gardien à jour le relance, donc alerte. L'extinction du PC laisse une détection dans la sortie de Sonde, rarement une notification : tout s'arrête en quelques secondes.
 
@@ -193,7 +195,9 @@ curl http://127.0.0.1:9102/metrics
 - **Une adresse locale ou privée seulement** : la page n'a pas de mot de passe, donc `:9102` et `0.0.0.0:9102` sont refusés.
 - **Seulement le neuf** : avec `-metriques`, sonde part de la fin du fichier. Un redémarrage ne renvoie pas les vieilles alertes, mais ce qui est écrit pendant l'arrêt n'est pas vu.
 
-`prometheus/alertes.yml` contient quatre alertes : `SondeDetection` (une règle `medium` ou plus), `SondeAveugle` (sonde tourne, mais un journal ne lui arrive plus), `SondeLignesPerdues` et `SondeGroupesPerdus`. Elles sont testées par `promtool test rules` (`prometheus/alertes_test.yml`). Le homelab les charge telles quelles.
+`prometheus/alertes.yml` contient cinq alertes : `SondeDetection` (une règle `medium` ou plus), `SondeAveugle` (sonde tourne, mais un journal ne lui arrive plus), `SondeLignesPerdues`, `SondeGroupesPerdus` et `SondeGardienMuet`. Elles sont testées par `promtool test rules` (`prometheus/alertes_test.yml`). Le homelab les charge telles quelles.
+
+`SondeGardienMuet` demande un Gardien V0.7 ou plus récent, et une mesure toutes les 15 secondes (`scrape_interval`). Elle ne sonne ni au démarrage du PC, ni au réveil d'une mise en veille, ni sans l'option `-gardien`. Mettre sonde à jour avant le Gardien : jusqu'à la V1.4, sonde prend le signe de vie pour une ligne perdue.
 
 ## L'image Docker
 Publiée sur GHCR à chaque étiquette `v*` : `ghcr.io/piotrgc/sonde`. Elle part de `scratch` et ne contient que le binaire et les règles (`/regles`).

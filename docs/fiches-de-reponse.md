@@ -121,3 +121,8 @@ Sur ce homelab, rien n'est ouvert sur Internet : une attaque par Caddy vient for
 - **SondeAveugle** : un journal ne lui arrive plus. Vérifier `systemctl --user status sonde-journal` (ou, pour `gardien`, le service qui remplit son tube).
 - **SondeLignesPerdues** : des lignes invalides ou de plus de 64 Kio ont été jetées. Regarder qui les écrit : une ligne géante peut servir à cacher une requête.
 - **SondeGroupesPerdus** : plus de 10 000 adresses ou domaines à la fois. Une attaque très répartie, des rafales ont pu passer inaperçues.
+- **SondeGardienMuet** : plus aucune ligne du Gardien depuis 11 minutes, alors qu'il écrit un signe de vie toutes les 5 minutes.
+  1. `systemctl --user status gardien sonde-gardien` : le premier surveille, le second apporte son journal à sonde. Un Gardien antérieur à la V0.7 (`~/.local/bin/gardien -version`) n'écrit pas de signe.
+  2. `tail -1 ~/.local/state/gardien/gardien.log` : si le dernier signe est récent, c'est le transport qui est en panne, pas le Gardien.
+  3. Dit « active » mais muet : il est gelé. `ps -o stat= -p "$(systemctl --user show gardien -p MainPID --value)"` commence par `T`. Quelqu'un l'a fait exprès.
+  4. Arrêté : `systemctl --user cat gardien` montre un réglage ajouté (`gardien.service.d`). Le garder, puis regarder ce qui a changé pendant le silence : `bash scripts/reference.sh EMPREINTE`, avec l'empreinte notée ailleurs.

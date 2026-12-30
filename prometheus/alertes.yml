@@ -36,3 +36,16 @@ groups:
         annotations:
           titre: "Sonde : trop d'adresses à suivre"
           description: "Sonde a oublié des IP ou des domaines encore actifs, faute de place : des rafales ont pu passer inaperçues."
+
+      # Le Gardien (V0.7) écrit un signe de vie toutes les 5 minutes. Gelé, ou arrêté sans que systemd le dise, il se tait.
+      # On compte les lignes au lieu de regarder l'heure de la dernière : après une mise en veille, l'heure a sauté d'un
+      # coup, et l'alerte serait fausse. count_over_time exige 10 minutes de mesures (40, une toutes les 15 s) dans les 11
+      # dernières : rien au démarrage du PC, ni au réveil. Sans « -gardien », la série n'existe pas, donc pas d'alerte.
+      # À changer si scrape_interval change : avec moins de 40 mesures en 11 minutes, elle ne sonnerait jamais.
+      - alert: SondeGardienMuet
+        expr: |
+          changes(sonde_lignes_total{source="gardien",resultat="lue"}[11m]) == 0
+          and count_over_time(sonde_lignes_total{source="gardien",resultat="lue"}[11m]) >= 40
+        annotations:
+          titre: "Le Gardien ne dit plus rien"
+          description: "Aucun signe de vie du Gardien depuis 11 minutes : il est arrêté ou gelé, ou son journal n'arrive plus à Sonde. Mes fichiers sensibles ne sont peut-être plus surveillés."

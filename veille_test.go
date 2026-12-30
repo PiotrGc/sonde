@@ -111,6 +111,16 @@ func TestCheminsPasDansLaPage(t *testing.T) {
 	}
 }
 
+// TestSigneDeVie : le signe de vie du Gardien est une ligne lue, ni perdue, ni détectée, et aucune règle ne sonne.
+func TestSigneDeVie(t *testing.T) {
+	v, sortie := nouvelleVeille(t, "", "", nil)
+	s := nouvelleSource("gardien", "", gardien.Decoder, gardien.Resume)
+	v.traiter(s, []byte(`{"ts":"2026-12-26T17:05:00.123Z","action":"en_vie"}`))
+	if s.lues != 1 || s.invalides != 0 || s.derniere.IsZero() || sortie.String() != "" {
+		t.Errorf("lues %d, invalides %d, dernière %v, affiché %q", s.lues, s.invalides, s.derniere, sortie)
+	}
+}
+
 // TestFluxTermine : la fin de l'entrée standard est normale en lecture simple, une erreur quand on la suit, même
 // si l'autre source va bien. Sinon, journalctl tué laisserait Sonde tourner sans rien voir.
 func TestFluxTermine(t *testing.T) {

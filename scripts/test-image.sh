@@ -87,11 +87,16 @@ tail -n 0 -F "$prive/gardien.log" >"$tmp/gardien" 2>/dev/null &
 suiveur=$!
 attendre_ligne 'sonde_source_ouverte{source="gardien"} 1'
 sleep 1 # tail a ouvert le tube, il lui reste à aller au bout du fichier
+echo '{"ts":"2026-12-26T17:05:00.123Z","action":"en_vie"}' >>"$prive/gardien.log"
+attendre_ligne 'sonde_lignes_total{source="gardien",resultat="lue"} 1' \
+  && grep -qxF 'sonde_lignes_total{source="gardien",resultat="invalide"} 0' "$tmp/page" \
+  && [ "$(docker logs "$nom" 2>/dev/null | grep -c en_vie)" = 0 ]
+verifier "Gardien : son signe de vie est lu, ni perdu ni détecté" $?
 cat regles/tests/cle-ssh-autorisee/declenche.log >>"$prive/gardien.log"
 attendre_ligne 'sonde_detections_total{regle="cle-ssh-autorisee",niveau="high",technique="T1098.004"} 10'
 verifier "Gardien : une clé SSH autorisée est détectée, par un tube" $?
 mv "$prive/gardien.log" "$prive/gardien.log.1" && cat regles/tests/service-systemd-modifie/declenche.log >"$prive/gardien.log"
-attendre_ligne 'sonde_detections_total{regle="service-systemd-modifie",niveau="medium",technique="T1543.002"} 9'
+attendre_ligne 'sonde_detections_total{regle="service-systemd-modifie",niveau="medium",technique="T1543.002"} 12'
 verifier "Gardien : après la rotation de son journal, rien n'est perdu ni répété" $?
 ! grep -qE '/home|/etc|authorized_keys' "$tmp/page"
 verifier "aucun chemin de fichier dans la page" $?

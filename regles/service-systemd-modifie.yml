@@ -4,7 +4,8 @@ status: test
 description: |
   Un fichier a changé dans un dossier de services, du système ou de ma session. systemd lance ces fichiers tout seul, au
   démarrage ou à heure fixe : c'est un bon endroit où s'installer. Tout le dossier compte : services, minuteries (timer),
-  liens d'activation (*.wants), compléments (*.service.d) et générateurs. Le dossier remplacé par un lien aussi.
+  liens d'activation (*.wants), compléments (*.service.d) et générateurs. Les dossiers *.control, *.attached et transient,
+  que systemd lit aussi, changent un service sans toucher à son fichier. Le dossier remplacé par un lien aussi.
   Une suppression ne lance rien : elle ne compte pas. Un nouveau dossier vide non plus.
 references:
   - https://attack.mitre.org/techniques/T1543/002/
@@ -22,7 +23,7 @@ detection:
       - ajoute
       - modifie
       - illisible
-    chemin|re: '/systemd/(system|user)(-generators)?(/|$)'
+    chemin|re: '/systemd/(transient|(system|user)(-generators|\.control|\.attached)?)(/|$)'
   filtre_nouveau_dossier:
     action: ajoute
     type: dossier

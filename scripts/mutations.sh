@@ -178,10 +178,12 @@ muter "domaines bloqués : appareils mélangés" $F '- client' '- code' $M
 # ---------- V1.2 : le Gardien (fichiers sensibles) ----------
 M=./internal/gardien/
 F=internal/gardien/gardien.go
-muter "action inconnue acceptée" $F '!slices.Contains(actions, action)' '!slices.Contains(actions, action) && action == ""' $M
-muter "ligne sans chemin acceptée" $F 'chemin == "" {' 'false && chemin == "" {' $M
+muter "action inconnue acceptée" $F 'if !slices.Contains(actions, action) {' 'if action == "" {' $M
+muter "ligne sans chemin acceptée" $F '(chemin == "") != (action == enVie)' 'chemin != "" && action == enVie' $M
+muter "signe de vie avec chemin accepté" $F '(chemin == "") != (action == enVie)' 'chemin == "" && action != enVie' $M
+muter "signe de vie : chemin vide affiché" $F '.(string); ok {' '.(string); ok || true {' $M
 muter "heure absurde du Gardien acceptée" $F '|| heure.Unix() <= 0' '' $M
-muter "chemin affiché sans échappement" $F '"%s %q %q"' '"%s %q %s"' $M
+muter "chemin affiché sans échappement" $F 'fmt.Fprintf(&b, " %q", chemin)' 'fmt.Fprintf(&b, " %s", chemin)' $M
 muter "cible affichée sans échappement" $F 'fmt.Fprintf(&b, " %s=%q", champ, v)' 'fmt.Fprintf(&b, " %s=%s", champ, v)' $M
 M=./internal/regle/
 for F in regles/cle-ssh-autorisee.yml regles/service-systemd-modifie.yml regles/config-shell-modifiee.yml; do
@@ -198,7 +200,10 @@ muter "ssh : fin du chemin libre" $F ")?)\$'" ")?)'" $M
 muter "ssh : sshd_config.d ignoré" $F '(\.d(/.+)?)?' '' $M
 F=regles/service-systemd-modifie.yml
 muter "systemd : services utilisateur ignorés" $F '(system|user)' '(system)' $M
-muter "systemd : générateurs ignorés" $F '(-generators)?' '' $M
+muter "systemd : user.control ignoré" $F '|\.control' '' $M
+muter "systemd : user.attached ignoré" $F '|\.attached' '' $M
+muter "systemd : transient ignoré" $F 'transient|' '' $M
+muter "systemd : générateurs ignorés" $F '-generators|' '' $M
 muter "systemd : dossier remplacé ignoré" $F '(/|$)' '/' $M
 muter "systemd : début de nom suffisant" $F "(/|\$)'" "'" $M
 F=regles/config-shell-modifiee.yml

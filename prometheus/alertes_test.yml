@@ -87,3 +87,84 @@ tests:
             exp_annotations:
               titre: "Sonde ne voit plus journald"
               description: "Sonde tourne, mais ne reçoit plus le journal de journald depuis 2 minutes."
+
+  - name: Gardien muet onze minutes après son dernier signe (à 20 min) ; un seul signe perdu ne suffit pas
+    interval: 15s
+    input_series:
+      - series: 'sonde_lignes_total{source="gardien",resultat="lue"}'
+        values: "1x19 2x39 3x19 4x99"
+    alert_rule_test:
+      - alertname: SondeGardienMuet
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: SondeGardienMuet
+        eval_time: 14m45s
+        exp_alerts: []
+      - alertname: SondeGardienMuet
+        eval_time: 30m
+        exp_alerts: []
+      - alertname: SondeGardienMuet
+        eval_time: 31m
+        exp_alerts:
+          - exp_labels: {source: gardien, resultat: lue}
+            exp_annotations:
+              titre: "Le Gardien ne dit plus rien"
+              description: "Aucun signe de vie du Gardien depuis 11 minutes : il est arrêté ou gelé, ou son journal n'arrive plus à Sonde. Mes fichiers sensibles ne sont peut-être plus surveillés."
+      - alertname: SondeGardienMuet
+        eval_time: 40m
+        exp_alerts:
+          - exp_labels: {source: gardien, resultat: lue}
+            exp_annotations:
+              titre: "Le Gardien ne dit plus rien"
+              description: "Aucun signe de vie du Gardien depuis 11 minutes : il est arrêté ou gelé, ou son journal n'arrive plus à Sonde. Mes fichiers sensibles ne sont peut-être plus surveillés."
+
+  - name: Gardien, démarrage du PC puis une heure de veille ; le signe revient presque cinq minutes après le réveil
+    interval: 15s
+    input_series:
+      - series: 'sonde_lignes_total{source="gardien",resultat="lue"}'
+        values: "0x18 1x9 _x240 1x18 2x40"
+    alert_rule_test:
+      - alertname: SondeGardienMuet
+        eval_time: 4m
+        exp_alerts: []
+      - alertname: SondeGardienMuet
+        eval_time: 67m15s
+        exp_alerts: []
+      - alertname: SondeGardienMuet
+        eval_time: 70m
+        exp_alerts: []
+      - alertname: SondeGardienMuet
+        eval_time: 72m
+        exp_alerts: []
+      - alertname: SondeGardienMuet
+        eval_time: 78m
+        exp_alerts: []
+
+  - name: Gardien déjà arrêté quand Sonde redémarre (à 3 min) ; son compteur repart de zéro et y reste
+    interval: 15s
+    input_series:
+      - series: 'sonde_lignes_total{source="gardien",resultat="lue"}'
+        values: "5x11 0x99"
+    alert_rule_test:
+      - alertname: SondeGardienMuet
+        eval_time: 13m
+        exp_alerts: []
+      - alertname: SondeGardienMuet
+        eval_time: 14m
+        exp_alerts:
+          - exp_labels: {source: gardien, resultat: lue}
+            exp_annotations:
+              titre: "Le Gardien ne dit plus rien"
+              description: "Aucun signe de vie du Gardien depuis 11 minutes : il est arrêté ou gelé, ou son journal n'arrive plus à Sonde. Mes fichiers sensibles ne sont peut-être plus surveillés."
+
+  - name: sans la source gardien, un autre journal calme n'alerte pas
+    interval: 15s
+    input_series:
+      - series: 'sonde_lignes_total{source="caddy",resultat="lue"}'
+        values: "3x99"
+      - series: 'sonde_lignes_total{source="gardien",resultat="invalide"}'
+        values: "0x99"
+    alert_rule_test:
+      - alertname: SondeGardienMuet
+        eval_time: 20m
+        exp_alerts: []

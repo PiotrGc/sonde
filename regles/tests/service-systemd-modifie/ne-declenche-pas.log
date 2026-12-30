@@ -5,3 +5,6 @@
 {"ts":"2026-12-26T17:00:28.000Z","action":"modifie","chemin":"/home/exemple/.config/autostart/musique.desktop","type":"fichier","champs":["contenu"],"droits":"0644"}
 {"ts":"2026-12-26T17:00:35.000Z","action":"ajoute","chemin":"/home/exemple/notes/systemd-user/maj.service","type":"fichier","droits":"0644"}
 {"ts":"2026-12-26T17:00:42.000Z","action":"ajoute","chemin":"/home/exemple/notes/systemd/users/liste.txt","type":"fichier","droits":"0644"}
+{"ts":"2026-12-26T17:00:49.000Z","action":"en_vie"}
+{"ts":"2026-12-26T17:00:56.000Z","action":"modifie","chemin":"/home/exemple/notes/systemd/user.md","type":"fichier","champs":["contenu"],"droits":"0644"}
+{"ts":"2026-12-26T17:01:03.000Z","action":"ajoute","chemin":"/home/exemple/notes/systemd/transients","type":"fichier","droits":"0644"}
