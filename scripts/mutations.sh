@@ -178,7 +178,7 @@ muter "domaines bloqués : appareils mélangés" $F '- client' '- code' $M
 # ---------- V1.2 : le Gardien (fichiers sensibles) ----------
 M=./internal/gardien/
 F=internal/gardien/gardien.go
-muter "action inconnue acceptée" $F 'if !slices.Contains(actions, action) {' 'if action == "" {' $M
+muter "action inconnue acceptée" $F 'if !slices.Contains(actions, action) {' 'if !slices.Contains(actions, action) && action == "" {' $M
 muter "ligne sans chemin acceptée" $F '(chemin == "") != (action == enVie)' 'chemin != "" && action == enVie' $M
 muter "signe de vie avec chemin accepté" $F '(chemin == "") != (action == enVie)' 'chemin == "" && action != enVie' $M
 muter "signe de vie : chemin vide affiché" $F '.(string); ok {' '.(string); ok || true {' $M
