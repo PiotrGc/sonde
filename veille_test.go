@@ -111,6 +111,24 @@ func TestCheminsPasDansLaPage(t *testing.T) {
 	}
 }
 
+// TestJournalDePortier : Portier (https://github.com/PiotrGc/portier), mon reverse proxy, écrit son journal avec les clés de
+// Caddy. « -caddy » le lit donc tel quel. Limite : Portier cache les valeurs après « ? », une attaque placée là ne se voit pas.
+func TestJournalDePortier(t *testing.T) {
+	v, sortie := nouvelleVeille(t, "", "", nil)
+	s := nouvelleSource("caddy", "", caddy.Decoder, caddy.Resume)
+	for _, cible := range []string{"/", "/.env", "/?fichier=REDACTED"} {
+		v.traiter(s, []byte(`{"level":"info","ts":1766253600.25,"logger":"http.log.access.portier","msg":"handled request","request":`+
+			`{"remote_ip":"127.0.0.1","client_ip":"192.0.2.9","proto":"HTTP/1.1","method":"GET","host":"a.test","uri":"`+cible+`",`+
+			`"headers":{"User-Agent":["curl/8"]}},"status":404,"size":12,"duration":0.0015}`))
+	}
+	if s.lues != 3 || s.invalides != 0 || s.ignorees != 0 {
+		t.Errorf("lues %d, invalides %d, ignorées %d", s.lues, s.invalides, s.ignorees)
+	}
+	if voulu := `2025-12-20T18:00:00.25Z "192.0.2.9" "GET" "/.env" 404 "curl/8"` + "\n"; strings.Count(sortie.String(), "\n") != 1 || !strings.HasSuffix(sortie.String(), voulu) {
+		t.Errorf("affiché :\n%s", sortie)
+	}
+}
+
 // TestSigneDeVie : le signe de vie du Gardien est une ligne lue, ni perdue, ni détectée, et aucune règle ne sonne.
 func TestSigneDeVie(t *testing.T) {
 	v, sortie := nouvelleVeille(t, "", "", nil)
